@@ -46,7 +46,7 @@ namespace {
 // random corpus, the difference between trailing and tying recursive descent.
 //
 // Tokens come from the shared lexer in streaming mode: the sweep reads left
-// to right with one token of lookahead, so no token array is ever built —
+// to right, one token at a time, so no token array is ever built —
 // the same treatment every other left-to-right strategy gets (see lexer.hpp).
 template <class Policy>
 class ReverseFold final : public IEvaluator {
@@ -82,15 +82,10 @@ public:
         V             term{}, sum{}, val{};
         TokenType     pendMul = TokenType::End, pendAdd = TokenType::End;
 
-        // One token of lookahead over the stream: `cur` is the next token.
+        // Tokens are read where they are used; there is no lookahead slot.
         // End repeats once the input is exhausted.
         Lexer lx(src);
-        Token cur = lx.next();
-        const auto advance = [&]() -> Token {
-            const Token t = cur;
-            cur = lx.next();
-            return t;
-        };
+        Token t = lx.next();
 
         // Fold the segment ending in `c` right-to-left (right-assoc ^; ^ binds
         // tighter than a prefix sign). The state machine guarantees the buffer
@@ -120,40 +115,41 @@ public:
         // calls. Tests are ordered by corpus frequency. Malformed input is
         // whatever falls out of either mode.
         for (;;) {
-            // -- operand mode: number, variable, '(' or a prefix sign
+            // -- operand mode: number, variable, '(' or a prefix sign.
+            // Leaves with `t` = the token after the operand.
             for (;;) {
-                const Token t = advance();
-                if (t.type == TokenType::Number) { val = pol_.num(t.value); break; }
+                if (t.type == TokenType::Number) { val = pol_.num(t.value); t = lx.next(); break; }
                 if (t.type == TokenType::LParen) {
                     frames[nFrames++] = {term, sum, segBase, pendMul, pendAdd};
                     segBase = segTop;
                     pendMul = pendAdd = TokenType::End;
+                    t = lx.next();
                     continue;
                 }
                 if (t.type == TokenType::Minus || t.type == TokenType::Plus) {
                     // Fast path: a sign on a plain leaf that is not the base of
-                    // a ^ ("-16", "-a") folds straight into the register. Take
-                    // the leaf, then look at the one token after it: if it is
-                    // not ^ the sign applies now; if it is, the sign stays
-                    // pending in the segment and the leaf is the base.
-                    if (cur.type == TokenType::Number || cur.type == TokenType::Ident) {
-                        const Token leaf = advance();
-                        const V lv = (leaf.type == TokenType::Number)
-                                         ? pol_.num(leaf.value)
-                                         : pol_.var(static_cast<int>(leaf.value));
-                        if (cur.type != TokenType::Caret) { val = pol_.unary(t.type, lv); break; }
-                        seg[segTop++] = {V{}, Tag::Un, t.type};
+                    // a ^ ("-16", "-a") folds straight into the register. The
+                    // token that decides it is operator mode's first token; if
+                    // it is ^, the sign stays pending and the leaf is the base.
+                    const TokenType sign = t.type;
+                    t = lx.next();
+                    if (t.type == TokenType::Number || t.type == TokenType::Ident) {
+                        const V lv = (t.type == TokenType::Number)
+                                         ? pol_.num(t.value)
+                                         : pol_.var(static_cast<int>(t.value));
+                        t = lx.next();
+                        if (t.type != TokenType::Caret) { val = pol_.unary(sign, lv); break; }
+                        seg[segTop++] = {V{}, Tag::Un, sign};
                         val = lv; break;
                     }
-                    seg[segTop++] = {V{}, Tag::Un, t.type};
+                    seg[segTop++] = {V{}, Tag::Un, sign};
                     continue;
                 }
-                if (t.type == TokenType::Ident) { val = pol_.var(static_cast<int>(t.value)); break; }
+                if (t.type == TokenType::Ident) { val = pol_.var(static_cast<int>(t.value)); t = lx.next(); break; }
                 throw std::runtime_error("expected operand at position " + std::to_string(t.pos));
             }
             // -- operator mode: binary op, ')' or end; ')' stays in this mode
             for (;;) {
-                const Token t = advance();
                 if (t.type == TokenType::Plus || t.type == TokenType::Minus) {
                     // + - barrier: closes the segment, the term and the sum
                     const V v = foldSegment(val);
@@ -161,6 +157,7 @@ public:
                     sum  = (pendAdd == TokenType::End) ? term : pol_.addSub(pendAdd, sum, term);
                     pendAdd = t.type;
                     pendMul = TokenType::End;
+                    t = lx.next();
                     break;
                 }
                 if (t.type == TokenType::RParen) {
@@ -171,6 +168,7 @@ public:
                     const Frame& f = frames[--nFrames];
                     term = f.term; sum = f.sum; segBase = f.segBase;
                     pendMul = f.pendMul; pendAdd = f.pendAdd;
+                    t = lx.next();
                     continue;
                 }
                 if (t.type == TokenType::Star || t.type == TokenType::Slash) {
@@ -178,10 +176,12 @@ public:
                     const V v = foldSegment(val);
                     term = (pendMul == TokenType::End) ? v : pol_.mulDiv(pendMul, term, v);
                     pendMul = t.type;
+                    t = lx.next();
                     break;
                 }
                 if (t.type == TokenType::Caret) {
                     seg[segTop++] = {val, Tag::PowBase, t.type};
+                    t = lx.next();
                     break;
                 }
                 if (t.type == TokenType::End) {
@@ -222,23 +222,7 @@ struct TreePolicy {
         return emit({op == TokenType::Plus ? ArenaAst::K::Add : ArenaAst::K::Sub, a, b, 0, 0.0});
     }
     int pow(int a, int b) { return emit({ArenaAst::K::Pow, a, b, 0, 0.0}); }
-    double finish(int root) const { return evalNode(root); }
-
-    double evalNode(int i) const {
-        const ArenaAst::Node& nd = nodes[static_cast<std::size_t>(i)];
-        switch (nd.kind) {
-            case ArenaAst::K::Num: return nd.value;
-            case ArenaAst::K::Var: return vars ? vars[nd.var] : 0.0;
-            case ArenaAst::K::Pos: return +evalNode(nd.a);
-            case ArenaAst::K::Neg: return -evalNode(nd.a);
-            case ArenaAst::K::Add: return evalNode(nd.a) + evalNode(nd.b);
-            case ArenaAst::K::Sub: return evalNode(nd.a) - evalNode(nd.b);
-            case ArenaAst::K::Mul: return evalNode(nd.a) * evalNode(nd.b);
-            case ArenaAst::K::Div: return evalNode(nd.a) / evalNode(nd.b);
-            case ArenaAst::K::Pow: return std::pow(evalNode(nd.a), evalNode(nd.b));
-        }
-        throw std::runtime_error("invalid node");
-    }
+    double finish(int root) { return ArenaAst::evalLinear(nodes, root, vars); }
 };
 
 // ---- direct policy: operands are values, nothing is built ----------------

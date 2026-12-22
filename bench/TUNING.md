@@ -69,7 +69,25 @@ fold is now on the classics' representation in Python, and only there; it
 stays an arena in C++, Rust and Haskell. Haskell's gap, where every arena
 form trails the pointer classics, is untouched.
 
-## What it changed
+### Third pass: fold variants (2026-12-22)
+
+Same rules. The first run measured the ideas in steps, the second the
+version that was kept, against `main`.
+
+| Lang | Technique | Applied to | Result | Kept? | Runs |
+|---|---|---|---|---|---|
+| C++ | tokens read where they are used, no lookahead slot | fold (tree + direct) | direct form +13…+15 % on the corpus, +10…+27 % on the shapes; tree form +2 % on the corpus, +8 % on powchain and towerchain, −4 % on sumchain and nestchain (within the controls there) | yes | 51070414539, 51073081571 |
+| C++, Rust | the arena is evaluated in one forward pass (children always precede their parent) instead of a recursive walk | every arena strategy, rivals included | corpus: fold +7…+9 %, `ast-arena` +5…+9 %, top-down members +2…+5 %; more on the shapes, with `ast-arena` gaining more than the fold on C++ sumchain (+45 % vs +4 %) | yes | 51070414539, 51073081571 |
+| Rust | no lookahead slot | fold (tree + direct) | corpus +4…+11 %, but −8…−18 % on all four shapes | no | 51070414539 |
+| Python | builder methods cached in locals; the fold's closures written out | RD, Pratt, SY, fold (tree + direct) | nothing beyond the controls; SY powchain −9 % | no | 51070414539 |
+
+**Weak spot: C++ sumchain.** In the second run the kept version of the tree
+form measured −9 % there (−17…+1 % over six jobs). Untouched strategies moved
+from −34 to +70 % in the same cell, so the rules do not count it as a worse
+cell, but a small real loss cannot be excluded. With `ast-arena` faster, the
+tree form's margin over it on that shape drops from +16…+37 % to +3…+9 %.
+
+## What the 2026-11 passes changed
 
 Only rivals' changes survived in Rust and Haskell. The changes to ours
 that were kept are the Python `^ leaf` fast path (powchain only) and, in

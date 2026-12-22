@@ -2,7 +2,7 @@
 //
 // The arena-AST variants build nodes_ then walk it in a second O(n) pass.
 // direct-mp collapses both passes: the recursion returns a double directly,
-// so there is no intermediate tree and no evalNode overhead.
+// so there is no intermediate tree and no tree-evaluation pass.
 //
 // This variant combines three techniques:
 //

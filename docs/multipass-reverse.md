@@ -220,7 +220,7 @@ frame stack and a `)` pops them. Consequences:
 
 - **no recursion, no paren-match prepass, no per-level re-scan** — every
   token is read exactly once, in order, straight from the streaming lexer
-  (no token array; one token of lookahead);
+  (no token array; at most one token of lookahead);
 - the current operand lives in a register; the segment buffer is written only
   when a `^` or a prefix sign is actually pending (a signed leaf such as `-16`
   folds straight into the register: take the leaf, then look at the one token

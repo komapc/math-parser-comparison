@@ -127,22 +127,23 @@ void ArenaAst::reparse(std::string_view src) {
     root_ = b.build();
 }
 
-double ArenaAst::evalNode(int i, const double* vars) const {
-    const Node& nd = nodes_[static_cast<std::size_t>(i)];
-    switch (nd.kind) {
-        case K::Num: return nd.value;
-        // null vars are substituted with a zero table at the evaluator entry
-        // points (see evaluators.cpp), keeping this hot path branch-free
-        case K::Var: return vars[nd.var];
-        case K::Pos: return +evalNode(nd.a, vars);
-        case K::Neg: return -evalNode(nd.a, vars);
-        case K::Add: return evalNode(nd.a, vars) + evalNode(nd.b, vars);
-        case K::Sub: return evalNode(nd.a, vars) - evalNode(nd.b, vars);
-        case K::Mul: return evalNode(nd.a, vars) * evalNode(nd.b, vars);
-        case K::Div: return evalNode(nd.a, vars) / evalNode(nd.b, vars);
-        case K::Pow: return std::pow(evalNode(nd.a, vars), evalNode(nd.b, vars));
+double ArenaAst::evalLinear(std::vector<Node>& nodes, int root, const double* vars) {
+    Node* const n = nodes.data();
+    for (int i = 0; i <= root; ++i) {
+        Node& nd = n[i];
+        switch (nd.kind) {
+            case K::Num: break;
+            case K::Var: nd.value = vars ? vars[nd.var] : 0.0; break;
+            case K::Pos: nd.value = +n[nd.a].value; break;
+            case K::Neg: nd.value = -n[nd.a].value; break;
+            case K::Add: nd.value = n[nd.a].value + n[nd.b].value; break;
+            case K::Sub: nd.value = n[nd.a].value - n[nd.b].value; break;
+            case K::Mul: nd.value = n[nd.a].value * n[nd.b].value; break;
+            case K::Div: nd.value = n[nd.a].value / n[nd.b].value; break;
+            case K::Pow: nd.value = std::pow(n[nd.a].value, n[nd.b].value); break;
+        }
     }
-    throw std::runtime_error("invalid arena node");
+    return n[root].value;
 }
 
 }  // namespace mp

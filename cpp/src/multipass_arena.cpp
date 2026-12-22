@@ -183,7 +183,7 @@ public:
         build(src);
         const std::size_t n = tokens_.size() - 1;
         auto [cbeg, cend] = candRange(0, n, 0);
-        return evalNode(parseRange(0, n, 0, cbeg, cend));
+        return ArenaAst::evalLinear(nodes_, parseRange(0, n, 0, cbeg, cend), vars_);
     }
 
 private:
@@ -479,21 +479,6 @@ private:
                                  std::to_string(tokens_[lo].pos));
     }
 
-    double evalNode(int i) const {
-        const ArenaAst::Node& nd = nodes_[static_cast<std::size_t>(i)];
-        switch (nd.kind) {
-            case ArenaAst::K::Num: return nd.value;
-            case ArenaAst::K::Var: return vars_ ? vars_[nd.var] : 0.0;
-            case ArenaAst::K::Pos: return +evalNode(nd.a);
-            case ArenaAst::K::Neg: return -evalNode(nd.a);
-            case ArenaAst::K::Add: return evalNode(nd.a) + evalNode(nd.b);
-            case ArenaAst::K::Sub: return evalNode(nd.a) - evalNode(nd.b);
-            case ArenaAst::K::Mul: return evalNode(nd.a) * evalNode(nd.b);
-            case ArenaAst::K::Div: return evalNode(nd.a) / evalNode(nd.b);
-            case ArenaAst::K::Pow: return std::pow(evalNode(nd.a), evalNode(nd.b));
-        }
-        throw std::runtime_error("invalid node");
-    }
 };
 
 }  // namespace

@@ -65,7 +65,7 @@ public:
         items_.clear();
         buildParenMatch();
         const int root = reduceRange(0, tokens_.size() - 1);
-        return evalNode(root);
+        return ArenaAst::evalLinear(nodes_, root, vars_);
     }
 
 private:
@@ -223,21 +223,6 @@ private:
         return r;
     }
 
-    double evalNode(int i) const {
-        const ArenaAst::Node& nd = nodes_[static_cast<std::size_t>(i)];
-        switch (nd.kind) {
-            case ArenaAst::K::Num: return nd.value;
-            case ArenaAst::K::Var: return vars_ ? vars_[nd.var] : 0.0;
-            case ArenaAst::K::Pos: return +evalNode(nd.a);
-            case ArenaAst::K::Neg: return -evalNode(nd.a);
-            case ArenaAst::K::Add: return evalNode(nd.a) + evalNode(nd.b);
-            case ArenaAst::K::Sub: return evalNode(nd.a) - evalNode(nd.b);
-            case ArenaAst::K::Mul: return evalNode(nd.a) * evalNode(nd.b);
-            case ArenaAst::K::Div: return evalNode(nd.a) / evalNode(nd.b);
-            case ArenaAst::K::Pow: return std::pow(evalNode(nd.a), evalNode(nd.b));
-        }
-        throw std::runtime_error("invalid node");
-    }
 };
 
 }  // namespace

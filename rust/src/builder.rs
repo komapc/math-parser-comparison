@@ -151,19 +151,27 @@ impl<'a> Arena<'a> {
         self.nodes.push(n);
         (self.nodes.len() - 1) as i32
     }
-    fn walk(&self, i: i32) -> f64 {
-        let n = self.nodes[i as usize];
-        match n.kind {
-            K::Num => n.value,
-            K::Var => lookup(self.vars, n.a as usize),
-            K::Neg => -self.walk(n.a),
-            K::Pos => self.walk(n.a),
-            K::Add => self.walk(n.a) + self.walk(n.b),
-            K::Sub => self.walk(n.a) - self.walk(n.b),
-            K::Mul => self.walk(n.a) * self.walk(n.b),
-            K::Div => self.walk(n.a) / self.walk(n.b),
-            K::Pow => self.walk(n.a).powf(self.walk(n.b)),
+    /// Every driver emits children before their parent, so the vector is
+    /// already in evaluation order: one forward pass, no recursion.
+    fn run(&mut self, root: i32) -> f64 {
+        let root = root as usize;
+        for i in 0..=root {
+            let n = self.nodes[i];
+            let at = |j: i32| self.nodes[j as usize].value;
+            let v = match n.kind {
+                K::Num => continue,
+                K::Var => lookup(self.vars, n.a as usize),
+                K::Neg => -at(n.a),
+                K::Pos => at(n.a),
+                K::Add => at(n.a) + at(n.b),
+                K::Sub => at(n.a) - at(n.b),
+                K::Mul => at(n.a) * at(n.b),
+                K::Div => at(n.a) / at(n.b),
+                K::Pow => at(n.a).powf(at(n.b)),
+            };
+            self.nodes[i].value = v;
         }
+        self.nodes[root].value
     }
 }
 
@@ -188,7 +196,7 @@ impl<'a> Builder for Arena<'a> {
         };
         self.emit(ANode { kind, a: l, b: r, value: 0.0 })
     }
-    fn result(&mut self, root: i32) -> f64 { self.walk(root) }
+    fn result(&mut self, root: i32) -> f64 { self.run(root) }
     #[inline]
     fn mul_div(&mut self, k: Kind, l: i32, r: i32) -> i32 {
         self.emit(ANode { kind: if k == Kind::Star { K::Mul } else { K::Div }, a: l, b: r, value: 0.0 })
