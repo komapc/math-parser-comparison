@@ -81,13 +81,26 @@ version that was kept, against `main`.
 | Rust | no lookahead slot | fold (tree + direct) | corpus +4…+11 %, but −8…−18 % on all four shapes | no | 51070414539 |
 | Python | builder methods cached in locals; the fold's closures written out | RD, Pratt, SY, fold (tree + direct) | nothing beyond the controls; SY powchain −9 % | no | 51070414539 |
 
-**Not offered to the rivals: the C++ lookahead slot.** `direct-sy` and
-`ast-sy` read their tokens in a plain loop and never had one. The C++
-recursive-descent and Pratt parsers keep the current token in a member,
-which their call structure needs in some form; reading tokens at the point of
-use there has not been tried. So the C++ no-tree margin over `direct-sy` is
-like for like in this respect, and the ones over `direct-rd` and `ast-arena`
-may partly be this technique.
+### The same technique offered to the C++ classics (2026-12-22)
+
+The fold's no-lookahead change raised an obvious question: would the C++
+classics gain from it too? `direct-sy` and `ast-sy` read their tokens in a
+plain loop and never had a slot. The others keep the current token in a
+member. Ten jobs per run on mixed CPUs; the second run measured the kept
+version alone.
+
+| Lang | Technique | Applied to | Result | Kept? | Runs |
+|---|---|---|---|---|---|
+| C++ | current token read in place, not copied on every `take()` | `direct-rd` | corpus +1…+3 % (medians; up to +8 % on Xeon, ~+1 % on EPYC 9V74), nestchain +5…+7 %; no worse cell | yes | 51094791139, 51095706160 |
+| C++ | the same | `ast-rd`, `ast-pratt`, `ast-arena` | within the controls | no | 51094791139 |
+| C++ | no slot at all: a rule takes its first token by value and returns the next one's kind and position in registers | `direct-rd` | corpus +2…+5 %, but towerchain −4 % (−12…0 %) | no | 51094791139 |
+| C++ | the same | `ast-arena` | corpus −1 % (−9…+2 %), shapes −9…−29 % | no | 51094791139 |
+
+So the fold's C++ margins do not come from a technique withheld from its
+rivals. With the kept change `direct-reverse` still leads `direct-rd` in every
+job and cell, by 8–16 % on the corpus. The published tables predate this
+change; on the CPU model they use it is worth about 1 % to `direct-rd`, and
+the fastest rival there is `direct-sy`, so they were not regenerated for it.
 
 **Weak spot: C++ sumchain.** In the second run the kept version of the tree
 form measured −9 % there (−17…+1 % over six jobs). Untouched strategies moved
