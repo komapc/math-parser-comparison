@@ -1,0 +1,50 @@
+# TEMPORARY (tuning A/B; removed before merge): builds three commits in one
+# job and runs their benches interleaved, in all six orders.
+#   v1 = tokens read in place (RD, Pratt, arena); v2 = v1 + no slot (direct-rd, arena)
+name: ab
+on:
+  pull_request:
+permissions:
+  contents: read
+env:
+  V1: 82ac8ede92cd3947bdb6b54b3e19ed0f890e8419
+  V2: 441d4205eb175436d20fef7c20a9d0e96a451ea5
+defaults:
+  run:
+    shell: bash
+jobs:
+  ab:
+    name: cpp (${{ matrix.rep }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        rep: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      - name: build
+        run: |
+          python3 bench/gen_corpus.py
+          sudo apt-get update -qq && sudo apt-get install -y -qq g++-14 >/dev/null
+          git worktree add ../base 7d7d25c
+          git worktree add ../v1 $V1
+          git worktree add ../v2 $V2
+          for d in base v1 v2; do
+            mkdir -p ../$d/bench/corpus; cp bench/corpus/* ../$d/bench/corpus/
+            cmake -S ../$d/cpp -B ../$d/build -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=g++-14 >/dev/null
+            cmake --build ../$d/build -j >/dev/null
+          done
+      - name: test v1 and v2 (spec suite and fuzz)
+        if: matrix.rep == 1
+        run: for d in v1 v2; do ctest --test-dir ../$d/build --output-on-failure; done
+      - name: run
+        run: |
+          grep -m1 "model name" /proc/cpuinfo
+          for o in "base v1 v2" "v2 v1 base" "v1 v2 base" "base v2 v1" "v2 base v1" "v1 base v2"; do
+            for d in $o; do
+              echo "### $d corpus";      (cd ../$d && ./build/corpus_bench)
+              echo "### $d adversarial"; (cd ../$d && ./build/adversarial_bench)
+            done
+          done
