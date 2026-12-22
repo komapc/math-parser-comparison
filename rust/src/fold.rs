@@ -6,8 +6,8 @@
 //! with a pending operator each, not a list. A '(' pushes the accumulators on
 //! a frame stack, so there is no recursion, no paren-matching prepass and no
 //! per-level re-scan. Port of cpp/src/multipass_reverse_fold.cpp, including
-//! the two-mode (operand / operator) scan, the register fast path for a
-//! signed leaf and streaming tokens with one token of lookahead.
+//! the two-mode (operand / operator) scan and the register fast path for a
+//! signed leaf. Tokens are read where they are used, with no lookahead slot.
 //!
 //! Mechanically it is an operator-precedence shift-reduce parser with the
 //! four levels hard-coded; see the README.
@@ -64,7 +64,6 @@ where B::V: Copy + Default {
     let mut pend_add = Kind::End;
 
     let mut lx = Lexer::new(src);
-    let mut cur: Token = lx.next()?;
 
     // Fold the segment ending in `c` right-to-left (right-assoc ^; ^ binds
     // tighter than a prefix sign). The state machine guarantees the buffer
@@ -85,42 +84,41 @@ where B::V: Copy + Default {
 
     loop {
         // -- operand mode: number, variable, '(' or a prefix sign
-        loop {
-            let t = cur;
-            cur = lx.next()?;
+        let mut t: Token = lx.next()?;
+        t = loop {
             // if-chain ordered by corpus frequency, as in the C++ version
             // (a `match` compiles to the same code under LLVM; kept for symmetry)
             let k = t.kind;
-            if k == Kind::Num { val = b.num(t.value); break; }
+            if k == Kind::Num { val = b.num(t.value); break lx.next()?; }
             if k == Kind::LParen {
                 frames.push(Frame { term, sum, seg_base, pend_mul, pend_add });
                 seg_base = seg.len();
                 pend_mul = Kind::End;
                 pend_add = Kind::End;
+                t = lx.next()?;
                 continue;
             }
             if k == Kind::Minus || k == Kind::Plus {
                 // Fast path: a sign on a plain leaf that is not the base
-                // of a ^ ("-16", "-a") folds straight into the register.
-                if cur.kind == Kind::Num || cur.kind == Kind::Ident {
-                    let leaf = cur;
-                    cur = lx.next()?;
+                // of a ^ ("-16", "-a") folds straight into the register. The
+                // token that decides it is the operator mode's first token.
+                let leaf = lx.next()?;
+                if leaf.kind == Kind::Num || leaf.kind == Kind::Ident {
                     let lv = if leaf.kind == Kind::Num { b.num(leaf.value) } else { b.var(leaf.value as usize) };
-                    if cur.kind != Kind::Caret { val = b.unary(k, lv); break; }
-                    seg.push(Seg::Un(k));
-                    val = lv;
-                    break;
+                    let after = lx.next()?;
+                    if after.kind != Kind::Caret { val = b.unary(k, lv); } else { seg.push(Seg::Un(k)); val = lv; }
+                    break after;
                 }
                 seg.push(Seg::Un(k));
+                t = leaf;
                 continue;
             }
-            if k == Kind::Ident { val = b.var(t.value as usize); break; }
+            if k == Kind::Ident { val = b.var(t.value as usize); break lx.next()?; }
             return Err(Error::at("expected operand", t.pos));
-        }
-        // -- operator mode: binary op, ')' or end; ')' stays in this mode
+        };
+        // -- operator mode: binary op, ')' or end; ')' stays in this mode.
+        // `t` is the token after the operand, already read.
         loop {
-            let t = cur;
-            cur = lx.next()?;
             let k = t.kind;
             if k == Kind::Plus || k == Kind::Minus {
                 // + - barrier: closes the segment, the term and the sum
@@ -138,6 +136,7 @@ where B::V: Copy + Default {
                 val = if pend_add == Kind::End { tv } else { b.add_sub(pend_add, sum, tv) };
                 term = f.term; sum = f.sum; seg_base = f.seg_base;
                 pend_mul = f.pend_mul; pend_add = f.pend_add;
+                t = lx.next()?;
                 continue;
             }
             if k == Kind::Star || k == Kind::Slash {

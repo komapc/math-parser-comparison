@@ -194,6 +194,7 @@ class DirectBuilder:
 # dropped; a narrower change to the fused reducer measured later (skip the
 # fold() call on an empty segment, bench/TUNING.md) was kept.
 def rd_parse(tokens, B):
+    num = B.num; var = B.var; neg = B.neg; pos = B.pos; binop = B.binop  # cached bound methods
     i = 0
 
     def expr():
@@ -202,7 +203,7 @@ def rd_parse(tokens, B):
         k = tokens[i].kind
         while k == PLUS or k == MINUS:
             i += 1
-            left = B.binop("+" if k == PLUS else "-", left, term())
+            left = binop("+" if k == PLUS else "-", left, term())
             k = tokens[i].kind
         return left
 
@@ -212,7 +213,7 @@ def rd_parse(tokens, B):
         k = tokens[i].kind
         while k == STAR or k == SLASH:
             i += 1
-            left = B.binop("*" if k == STAR else "/", left, unary())
+            left = binop("*" if k == STAR else "/", left, unary())
             k = tokens[i].kind
         return left
 
@@ -225,11 +226,11 @@ def rd_parse(tokens, B):
         if k == PLUS or k == MINUS:
             i += 1
             c = unary()
-            return B.neg(c) if k == MINUS else B.pos(c)
+            return neg(c) if k == MINUS else pos(c)
         if k == NUM:
-            i += 1; base = B.num(tok.value)
+            i += 1; base = num(tok.value)
         elif k == IDENT:
-            i += 1; base = B.var(int(tok.value))
+            i += 1; base = var(int(tok.value))
         elif k == LPAREN:
             i += 1
             base = expr()
@@ -240,7 +241,7 @@ def rd_parse(tokens, B):
             raise ValueError(f"expected number or '(' at position {tok.pos}")
         if tokens[i].kind == CARET:
             i += 1
-            return B.binop("^", base, unary())
+            return binop("^", base, unary())
         return base
 
     root = expr()
@@ -253,6 +254,7 @@ def rd_parse(tokens, B):
 # nud is inlined into parse and the binding power is a table lookup (same
 # hand-inlining as rd_parse).
 def pratt_parse(tokens, B):
+    num = B.num; var = B.var; neg = B.neg; pos = B.pos; binop = B.binop  # cached bound methods
     i = 0
 
     def parse(rbp):
@@ -260,12 +262,12 @@ def pratt_parse(tokens, B):
         tok = tokens[i]; i += 1
         k = tok.kind
         if k == NUM:
-            left = B.num(tok.value)
+            left = num(tok.value)
         elif k == IDENT:
-            left = B.var(int(tok.value))
+            left = var(int(tok.value))
         elif k == PLUS or k == MINUS:
             operand = parse(UNARY_PREC)  # rbp 3 < ^ lbp 4, so prefix grabs a power
-            left = B.neg(operand) if k == MINUS else B.pos(operand)
+            left = neg(operand) if k == MINUS else pos(operand)
         elif k == LPAREN:
             left = parse(0)
             if tokens[i].kind != RPAREN:
@@ -280,7 +282,7 @@ def pratt_parse(tokens, B):
                 break
             i += 1
             right = parse(lb - 1 if k == CARET else lb)
-            left = B.binop(BIN_CHAR[k], left, right)
+            left = binop(BIN_CHAR[k], left, right)
         return left
 
     root = parse(0)
@@ -294,6 +296,7 @@ def pratt_parse(tokens, B):
 # Two-mode scan (operand / operator) like the fused reducer, emit inlined, and
 # the precedence a table lookup.
 def sy_parse(tokens, B):
+    num = B.num; var = B.var; neg = B.neg; pos = B.pos; binop = B.binop  # cached bound methods
     out = []
     ops = []
     i = 0
@@ -304,23 +307,23 @@ def sy_parse(tokens, B):
             raise ValueError("mismatched parenthesis")
         if unary:
             x = out.pop()
-            out.append(B.neg(x) if kind == MINUS else B.pos(x))
+            out.append(neg(x) if kind == MINUS else pos(x))
         else:
             r = out.pop(); l = out.pop()
-            out.append(B.binop(BIN_CHAR[kind], l, r))
+            out.append(binop(BIN_CHAR[kind], l, r))
 
     while True:
         # -- operand mode: number, variable, '(' or a prefix sign
         while True:
             tok = tokens[i]; i += 1; k = tok.kind
             if k == NUM:
-                out.append(B.num(tok.value)); break
+                out.append(num(tok.value)); break
             if k == LPAREN:
                 ops.append((LPAREN, 0, False, False, True)); continue
             if k == PLUS or k == MINUS:
                 ops.append((k, UNARY_PREC, True, True, False)); continue
             if k == IDENT:
-                out.append(B.var(int(tok.value))); break
+                out.append(var(int(tok.value))); break
             if k == END:
                 raise ValueError("unexpected end of input")
             if k == RPAREN:
@@ -340,10 +343,10 @@ def sy_parse(tokens, B):
                     ops.pop()
                     if top[3]:
                         x = out.pop()
-                        out.append(B.neg(x) if top[0] == MINUS else B.pos(x))
+                        out.append(neg(x) if top[0] == MINUS else pos(x))
                     else:
                         r = out.pop(); l = out.pop()
-                        out.append(B.binop(BIN_CHAR[top[0]], l, r))
+                        out.append(binop(BIN_CHAR[top[0]], l, r))
                 ops.append((k, prec, ra, False, False))
                 break
             if k == RPAREN:
@@ -739,36 +742,17 @@ def reverse_fold_parse(tokens, B):
     pend_mul = pend_add = None   # None = nothing pending, else a BIN_CHAR op
     i = 0
 
-    # Callers test for an empty segment (the common case: a lone operand)
-    # before calling, so a barrier costs no Python call unless there is
-    # something to fold.
-    def fold(c):
-        # right-to-left over the segment: right-assoc ^; ^ binds tighter than a sign
-        if len(seg) == seg_base:
-            return c
-        acc = c
-        j = len(seg)
-        while j > seg_base:
-            j -= 1
-            tag, v = seg[j]
-            if tag == 0:
-                acc = B.neg(acc) if v == MINUS else B.pos(acc)
-            else:
-                acc = B.binop("^", v, acc)
-        del seg[seg_base:]
-        return acc
-
-    def close(c):
-        v = c if len(seg) == seg_base else fold(c)
-        t = v if pend_mul is None else B.binop(pend_mul, term, v)
-        return t if pend_add is None else B.binop(pend_add, sum_, t)
+    # Bound methods cached once; the segment fold is written out at each barrier
+    # (right-to-left: right-assoc ^; ^ binds tighter than a sign), so a lone
+    # operand costs one length test and no Python call.
+    num = B.num; var = B.var; neg = B.neg; pos = B.pos; binop = B.binop
 
     while True:
         # -- operand mode: number, variable, '(' or a prefix sign
         while True:
             tok = tokens[i]; i += 1; k = tok.kind
             if k == NUM:
-                cur = B.num(tok.value); break
+                cur = num(tok.value); break
             if k == LPAREN:
                 frames.append((term, sum_, seg_base, pend_mul, pend_add))
                 seg_base = len(seg); pend_mul = pend_add = None
@@ -776,38 +760,55 @@ def reverse_fold_parse(tokens, B):
             if k == MINUS or k == PLUS:
                 nxt = tokens[i]
                 if nxt.kind == NUM and tokens[i + 1].kind != CARET:
-                    cur = B.num(nxt.value)
-                    cur = B.neg(cur) if k == MINUS else B.pos(cur)
+                    cur = num(nxt.value)
+                    cur = neg(cur) if k == MINUS else pos(cur)
                     i += 1; break
                 if nxt.kind == IDENT and tokens[i + 1].kind != CARET:
-                    cur = B.var(int(nxt.value))
-                    cur = B.neg(cur) if k == MINUS else B.pos(cur)
+                    cur = var(int(nxt.value))
+                    cur = neg(cur) if k == MINUS else pos(cur)
                     i += 1; break
                 seg.append((0, k)); continue
             if k == IDENT:
-                cur = B.var(int(tok.value)); break
+                cur = var(int(tok.value)); break
             raise ValueError(f"expected operand at position {tok.pos}")
         # -- operator mode: binary op, ')' or end; ')' stays in this mode
         while True:
             tok = tokens[i]; i += 1; k = tok.kind
             if k == PLUS or k == MINUS:
-                v = cur if len(seg) == seg_base else fold(cur)
-                term = v if pend_mul is None else B.binop(pend_mul, term, v)
-                sum_ = term if pend_add is None else B.binop(pend_add, sum_, term)
+                v = cur
+                if len(seg) != seg_base:
+                    for tag, x in reversed(seg[seg_base:] if seg_base else seg):
+                        if tag: v = binop("^", x, v)
+                        elif x == MINUS: v = neg(v)
+                        else: v = pos(v)
+                    del seg[seg_base:]
+                term = v if pend_mul is None else binop(pend_mul, term, v)
+                sum_ = term if pend_add is None else binop(pend_add, sum_, term)
                 pend_add = BIN_CHAR[k]; pend_mul = None
                 break
             if k == RPAREN:
                 if not frames:
                     raise ValueError(f"mismatched parenthesis at position {tok.pos}")
-                # close(), inlined: a call costs more than the body here
-                v = cur if len(seg) == seg_base else fold(cur)
-                if pend_mul is not None: v = B.binop(pend_mul, term, v)
-                cur = v if pend_add is None else B.binop(pend_add, sum_, v)
+                v = cur
+                if len(seg) != seg_base:
+                    for tag, x in reversed(seg[seg_base:] if seg_base else seg):
+                        if tag: v = binop("^", x, v)
+                        elif x == MINUS: v = neg(v)
+                        else: v = pos(v)
+                    del seg[seg_base:]
+                if pend_mul is not None: v = binop(pend_mul, term, v)
+                cur = v if pend_add is None else binop(pend_add, sum_, v)
                 term, sum_, seg_base, pend_mul, pend_add = frames.pop()
                 continue
             if k == STAR or k == SLASH:
-                v = cur if len(seg) == seg_base else fold(cur)
-                term = v if pend_mul is None else B.binop(pend_mul, term, v)
+                v = cur
+                if len(seg) != seg_base:
+                    for tag, x in reversed(seg[seg_base:] if seg_base else seg):
+                        if tag: v = binop("^", x, v)
+                        elif x == MINUS: v = neg(v)
+                        else: v = pos(v)
+                    del seg[seg_base:]
+                term = v if pend_mul is None else binop(pend_mul, term, v)
                 pend_mul = BIN_CHAR[k]
                 break
             if k == CARET:
@@ -816,13 +817,21 @@ def reverse_fold_parse(tokens, B):
                 # register; a pending sign or base below it still sees one value.
                 nxt = tokens[i]; nk = nxt.kind
                 if (nk == NUM or nk == IDENT) and tokens[i + 1].kind != CARET:
-                    cur = B.binop("^", cur, B.num(nxt.value) if nk == NUM else B.var(int(nxt.value)))
+                    cur = binop("^", cur, num(nxt.value) if nk == NUM else var(int(nxt.value)))
                     i += 1; continue
                 seg.append((1, cur)); break
             if k == END:
                 if frames:
                     raise ValueError("missing ')'")
-                return close(cur)
+                v = cur
+                if len(seg) != seg_base:
+                    for tag, x in reversed(seg[seg_base:] if seg_base else seg):
+                        if tag: v = binop("^", x, v)
+                        elif x == MINUS: v = neg(v)
+                        else: v = pos(v)
+                    del seg[seg_base:]
+                if pend_mul is not None: v = binop(pend_mul, term, v)
+                return v if pend_add is None else binop(pend_add, sum_, v)
             raise ValueError(f"expected operator at position {tok.pos}")
 
 
