@@ -222,23 +222,7 @@ struct TreePolicy {
         return emit({op == TokenType::Plus ? ArenaAst::K::Add : ArenaAst::K::Sub, a, b, 0, 0.0});
     }
     int pow(int a, int b) { return emit({ArenaAst::K::Pow, a, b, 0, 0.0}); }
-    double finish(int root) const { return evalNode(root); }
-
-    double evalNode(int i) const {
-        const ArenaAst::Node& nd = nodes[static_cast<std::size_t>(i)];
-        switch (nd.kind) {
-            case ArenaAst::K::Num: return nd.value;
-            case ArenaAst::K::Var: return vars ? vars[nd.var] : 0.0;
-            case ArenaAst::K::Pos: return +evalNode(nd.a);
-            case ArenaAst::K::Neg: return -evalNode(nd.a);
-            case ArenaAst::K::Add: return evalNode(nd.a) + evalNode(nd.b);
-            case ArenaAst::K::Sub: return evalNode(nd.a) - evalNode(nd.b);
-            case ArenaAst::K::Mul: return evalNode(nd.a) * evalNode(nd.b);
-            case ArenaAst::K::Div: return evalNode(nd.a) / evalNode(nd.b);
-            case ArenaAst::K::Pow: return std::pow(evalNode(nd.a), evalNode(nd.b));
-        }
-        throw std::runtime_error("invalid node");
-    }
+    double finish(int root) { return ArenaAst::evalLinear(nodes, root, vars); }
 };
 
 // ---- direct policy: operands are values, nothing is built ----------------
