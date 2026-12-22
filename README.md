@@ -195,9 +195,9 @@ pass aimed only at the fold, building its tree from tuples like the Python
 classics (+5–9 %). In 2026-12 the top-down family in Rust and Python got the
 candidate slices its C++ and Haskell versions already had, every arena
 strategy in C++ and Rust got a non-recursive evaluation pass, and the C++
-fold dropped its lookahead slot. That last change is ours alone: C++
-shunting-yard never had the slot, and removing it from recursive descent has
-not been tried. Every attempt, kept or not, is in
+fold dropped its lookahead slot. The same idea was then offered to the C++
+classics: shunting-yard never had the slot, `direct-rd` gained 1–3 % from a
+lighter form of it, which was kept, and the others gained nothing or lost. Every attempt, kept or not, is in
 [bench/TUNING.md](bench/TUNING.md).
 
 ## Scope

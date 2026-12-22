@@ -332,8 +332,9 @@ EPYC 7763). Its no-tree twin `direct-reverse` is the fastest real strategy,
 no-tree gain comes from dropping the fold's lookahead slot (+13…+15 % on the
 corpus in the CI A/B); the tree form got about 2 % from that and the rest
 from the shared evaluation pass ([TUNING.md](bench/TUNING.md)).
-`direct-sy` never had such a slot; `direct-rd` and `ast-arena` keep one, and
-removing it there has not been tried.
+`direct-sy` never had such a slot. Removing it from `direct-rd` and `ast-arena`
+was tried and lost on the structured shapes; a lighter form (no token copy per
+read) was worth 1–3 % to `direct-rd` and was kept, after these runs.
 
 **Rust.** The fused form *loses* the corpus. It is 2.5…4.6 % behind
 `ast-arena` over the four sizes (4.2…7.3 % on the EPYC 7763); in the previous
