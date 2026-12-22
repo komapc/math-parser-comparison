@@ -32,6 +32,7 @@ const SCAN_BUDGET: usize = 16;
 /// Per-eval working state; the vectors are owned by the evaluator and reused.
 #[derive(Default)]
 pub struct MpState {
+    used: usize,              // depths filled by the current call
     cbd: Vec<Vec<Cand>>,      // candidates per depth
     nd: Vec<Vec<u32>>,        // next-class-change index per depth
     pm: Vec<u32>,             // paren match
@@ -53,12 +54,16 @@ pub fn mp_parse<B: Builder>(tokens: &[Token], b: &mut B, st: &mut MpState, with_
     if with_sparse {
         build_sparse(st);
     }
+    let e = if st.used > 0 { st.cbd[0].len() } else { 0 };
     let mut m = Mp { t: tokens, s: st, with_sparse };
-    m.range(b, 0, tokens.len() - 1, 0)
+    m.range(b, 0, tokens.len() - 1, 0, 0, e)
 }
 
 fn build_candidates(t: &[Token], s: &mut MpState) -> Result<(), Error> {
-    for v in &mut s.cbd { v.clear(); }
+    // only the depths the previous call touched hold anything: clearing every
+    // depth ever seen made one deep input slow all later ones
+    for v in &mut s.cbd[..s.used] { v.clear(); }
+    s.used = 0;
     s.pm.clear();
     s.pm.resize(t.len(), 0);
     let mut depth = 0usize;
@@ -84,6 +89,7 @@ fn build_candidates(t: &[Token], s: &mut MpState) -> Result<(), Error> {
                     Cand { pos: i as u32, prec: bin_prec(k), right_assoc: k == Kind::Caret, unary: false }
                 };
                 while depth >= s.cbd.len() { s.cbd.push(Vec::new()); }
+                s.used = s.used.max(depth + 1);
                 s.cbd[depth].push(c);
                 expect_operand = true;
             }
@@ -91,7 +97,7 @@ fn build_candidates(t: &[Token], s: &mut MpState) -> Result<(), Error> {
     }
     // next-class-change index
     while s.nd.len() < s.cbd.len() { s.nd.push(Vec::new()); }
-    for (d, vd) in s.cbd.iter().enumerate() {
+    for (d, vd) in s.cbd[..s.used].iter().enumerate() {
         let k = vd.len();
         let nd = &mut s.nd[d];
         nd.clear();
@@ -105,7 +111,7 @@ fn build_candidates(t: &[Token], s: &mut MpState) -> Result<(), Error> {
 
 fn build_buckets(s: &mut MpState) {
     while s.bks.len() < s.cbd.len() { s.bks.push([Vec::new(), Vec::new()]); }
-    for (d, vd) in s.cbd.iter().enumerate() {
+    for (d, vd) in s.cbd[..s.used].iter().enumerate() {
         let [b1, b2] = &mut s.bks[d];
         b1.clear(); b2.clear();
         for (i, c) in vd.iter().enumerate() {
@@ -118,7 +124,7 @@ fn build_buckets(s: &mut MpState) {
 
 fn build_sparse(s: &mut MpState) {
     while s.st.len() < s.cbd.len() { s.st.push(Vec::new()); }
-    for (d, v) in s.cbd.iter().enumerate() {
+    for (d, v) in s.cbd[..s.used].iter().enumerate() {
         let n = v.len();
         let tbl = &mut s.st[d];
         if n == 0 { continue; }   // never queried; rows keep their capacity
@@ -203,12 +209,15 @@ impl<'t, 's> Mp<'t, 's> {
                 // index the bucket in place: `range` re-borrows `self`, and
                 // a copied index list allocated on every fallback fold
                 let at = |s: &MpState, j: usize| s.cbd[depth][s.bks[depth][which][j] as usize].pos as usize;
+                let idx = |s: &MpState, j: usize| s.bks[depth][which][j] as usize;
                 let first = at(self.s, i0);
-                let mut acc = self.range(bl, lo, first, depth)?;
+                let i0c = idx(self.s, i0);
+                let mut acc = self.range(bl, lo, first, depth, b, i0c)?;
                 for j in i0..i1 {
                     let pos = at(self.s, j);
-                    let nhi = if j + 1 < i1 { at(self.s, j + 1) } else { hi };
-                    let rhs = self.range(bl, pos + 1, nhi, depth)?;
+                    let (nhi, ne) = if j + 1 < i1 { (at(self.s, j + 1), idx(self.s, j + 1)) } else { (hi, e) };
+                    let nb = idx(self.s, j) + 1;
+                    let rhs = self.range(bl, pos + 1, nhi, depth, nb, ne)?;
                     acc = bl.binop(op_of(self.t[pos].kind), acc, rhs);
                 }
                 return Ok(acc);
@@ -217,32 +226,29 @@ impl<'t, 's> Mp<'t, 's> {
         let c = self.s.cbd[depth][b];
         let pos = c.pos as usize;
         if c.unary {
-            let operand = self.range(bl, pos + 1, hi, depth)?;
+            let operand = self.range(bl, pos + 1, hi, depth, b + 1, e)?;
             return Ok(if self.t[pos].kind == Kind::Minus { bl.neg(operand) } else { bl.pos(operand) });
         }
-        let l = self.range(bl, lo, pos, depth)?;
-        let r = self.range(bl, pos + 1, hi, depth)?;
+        let l = self.range(bl, lo, pos, depth, b, b)?;
+        let r = self.range(bl, pos + 1, hi, depth, b + 1, e)?;
         Ok(bl.binop(op_of(self.t[pos].kind), l, r))
     }
 
-    fn range<B: Builder>(&mut self, bl: &mut B, lo: usize, hi: usize, depth: usize) -> Result<B::V, Error> {
+    /// `b..e` is the slice of this depth's candidates inside tokens lo..hi.
+    /// Every split knows its children's slices, so only a paren strip (which
+    /// changes depth) has to search — as in the C++ family.
+    fn range<B: Builder>(&mut self, bl: &mut B, lo: usize, hi: usize, depth: usize, b: usize, e: usize) -> Result<B::V, Error> {
         if lo >= hi { return Err(Error("empty sub-expression".into())); }
-        let (b, e) = if depth < self.s.cbd.len() {
-            let v = &self.s.cbd[depth];
-            let b = lower_bound_pos(v, lo as u32);
-            (b, b + lower_bound_pos(&v[b..], hi as u32))
-        } else { (0, 0) };
-
         // flat chain: all candidates share one precedence — fold iteratively
         if b < e {
             let c0 = self.s.cbd[depth][b];
             if !c0.unary && self.s.nd[depth][b] as usize >= e {
                 if !c0.right_assoc {
-                    let mut acc = self.range(bl, lo, c0.pos as usize, depth)?;
+                    let mut acc = self.range(bl, lo, c0.pos as usize, depth, b, b)?;
                     for i in b..e {
                         let pos = self.s.cbd[depth][i].pos as usize;
                         let nhi = if i + 1 < e { self.s.cbd[depth][i + 1].pos as usize } else { hi };
-                        let rhs = self.range(bl, pos + 1, nhi, depth)?;
+                        let rhs = self.range(bl, pos + 1, nhi, depth, i + 1, i + 1)?;
                         acc = bl.binop(op_of(self.t[pos].kind), acc, rhs);
                     }
                     return Ok(acc);
@@ -250,11 +256,11 @@ impl<'t, 's> Mp<'t, 's> {
                 // right fold (^), built from the right: same tree, and no
                 // operand buffer (a Vec here allocated on every `x ^ y`)
                 let last = self.s.cbd[depth][e - 1].pos as usize;
-                let mut acc = self.range(bl, last + 1, hi, depth)?;
+                let mut acc = self.range(bl, last + 1, hi, depth, e, e)?;
                 for i in (b..e).rev() {
                     let pos = self.s.cbd[depth][i].pos as usize;
                     let start = if i == b { lo } else { self.s.cbd[depth][i - 1].pos as usize + 1 };
-                    let lhs = self.range(bl, start, pos, depth)?;
+                    let lhs = self.range(bl, start, pos, depth, i, i)?;
                     acc = bl.binop(op_of(self.t[pos].kind), lhs, acc);
                 }
                 return Ok(acc);
@@ -264,20 +270,26 @@ impl<'t, 's> Mp<'t, 's> {
         let s = self.split(b, e, lo, depth);
         if s == -2 { return self.level_fold(bl, b, e, lo, hi, depth); }
         if s >= 0 {
-            let c = self.s.cbd[depth][s as usize];
+            let s = s as usize;
+            let c = self.s.cbd[depth][s];
             let pos = c.pos as usize;
             if c.unary {
-                let operand = self.range(bl, pos + 1, hi, depth)?;
+                let operand = self.range(bl, pos + 1, hi, depth, s + 1, e)?;
                 return Ok(if self.t[pos].kind == Kind::Minus { bl.neg(operand) } else { bl.pos(operand) });
             }
-            let l = self.range(bl, lo, pos, depth)?;
-            let r = self.range(bl, pos + 1, hi, depth)?;
+            let l = self.range(bl, lo, pos, depth, b, s)?;
+            let r = self.range(bl, pos + 1, hi, depth, s + 1, e)?;
             return Ok(bl.binop(op_of(self.t[pos].kind), l, r));
         }
 
         // paren group or leaf
         if self.t[lo].kind == Kind::LParen && self.s.pm[lo] as usize == hi - 1 {
-            return self.range(bl, lo + 1, hi - 1, depth + 1);
+            let (nb, ne) = if depth + 1 < self.s.used {
+                let v = &self.s.cbd[depth + 1];
+                let nb = lower_bound_pos(v, lo as u32 + 1);
+                (nb, nb + lower_bound_pos(&v[nb..], hi as u32 - 1))
+            } else { (0, 0) };
+            return self.range(bl, lo + 1, hi - 1, depth + 1, nb, ne);
         }
         if hi - lo == 1 {
             let tok = self.t[lo];

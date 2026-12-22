@@ -136,6 +136,7 @@ public:
 
 private:
     std::vector<Token>                  tokens_;
+    std::size_t usedDepths_ = 0;  // depths filled by the current call
     std::vector<std::vector<Candidate>> candsByDepth_;
     std::vector<Buckets>                bucketsByDepth_;
 #if MP_SIMD
@@ -146,13 +147,17 @@ private:
     std::vector<ExprPtr>                foldStack_;   // right-fold operands, reused
 
     void buildCandidates() {
-        for (auto& v : candsByDepth_) v.clear();
-        for (auto& b : bucketsByDepth_) {
+        // Only the depths the previous call touched hold anything: clearing
+        // every depth ever seen made one deep input slow all later ones.
+        for (std::size_t k = 0; k < usedDepths_; ++k) {
+            candsByDepth_[k].clear();
+            auto& b = bucketsByDepth_[k];
             b.p1.clear(); b.p2.clear(); b.caret.clear(); b.un.clear();
-        }
 #if MP_SIMD
-        for (auto& p : precByDepth_) p.clear();
+            precByDepth_[k].clear();
 #endif
+        }
+        usedDepths_ = 0;
         const std::size_t n = tokens_.size();
         parenMatch_.assign(n, 0);
         int  depth = 0;
@@ -203,6 +208,7 @@ private:
                         precByDepth_.resize(d + 1);
 #endif
                     }
+                    usedDepths_ = std::max(usedDepths_, d + 1);
                     candsByDepth_[d].push_back(c);
 #if MP_SIMD
                     precByDepth_[d].push_back(static_cast<int8_t>(c.prec));
@@ -219,7 +225,8 @@ private:
             }
         }
 #if MP_SIMD
-        for (auto& p : precByDepth_) p.insert(p.end(), 32, 0);
+        for (std::size_t k = 0; k < usedDepths_; ++k)
+            precByDepth_[k].insert(precByDepth_[k].end(), 32, 0);
 #endif
     }
 

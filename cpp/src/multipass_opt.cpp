@@ -85,6 +85,7 @@ protected:
 
     std::vector<Token>                  tokens_;
     std::vector<ArenaAst::Node>         nodes_;
+    std::size_t usedDepths_ = 0;  // depths filled by the current call
     std::vector<std::vector<Candidate>> candsByDepth_;
     std::vector<Buckets>                bucketsByDepth_;
     const double*                       vars_ = nullptr;
@@ -111,10 +112,14 @@ protected:
         // same treatment: buildSt() resizes each table in place, so the
         // sparse tables keep their capacity too (they were reallocated on
         // every call until 2026-09, a cost no other strategy paid).
-        for (auto& v : candsByDepth_) v.clear();
-        for (auto& b : bucketsByDepth_) {
+        // Only the depths the previous call touched hold anything: clearing
+        // every depth ever seen made one deep input slow all later ones.
+        for (std::size_t k = 0; k < usedDepths_; ++k) {
+            candsByDepth_[k].clear();
+            auto& b = bucketsByDepth_[k];
             b.p1.clear(); b.p2.clear(); b.caret.clear(); b.un.clear();
         }
+        usedDepths_ = 0;
 
         int  depth = 0;
         bool expectOperand = true;
@@ -168,6 +173,7 @@ protected:
                         candsByDepth_.resize(depth + 1);
                         bucketsByDepth_.resize(depth + 1);
                     }
+                    usedDepths_ = std::max(usedDepths_, static_cast<std::size_t>(depth) + 1);
                     candsByDepth_[depth].push_back(c);
                     auto& bk = bucketsByDepth_[depth];
                     const auto pos32 = (uint32_t)i;
@@ -184,7 +190,7 @@ protected:
 
         // Build sparse tables for all depths.
         st_.resize(candsByDepth_.size());
-        for (int d = 0; d < (int)candsByDepth_.size(); ++d)
+        for (int d = 0; d < (int)usedDepths_; ++d)
             buildSt(d);
     }
 

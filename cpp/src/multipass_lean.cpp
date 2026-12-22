@@ -146,6 +146,7 @@ int simdWindowFlat(const int8_t* prec, long ib, long ie) {
 class LeanBase {
 protected:
     std::vector<Token>               tokens_;
+    std::size_t usedDepths_ = 0;  // depths filled by the current call
     std::vector<std::vector<Cand>>   cands_;
     std::vector<Buckets>             bucks_;
 #if MP_LEAN_SIMD
@@ -162,13 +163,17 @@ protected:
         parenMatch_.assign(n, 0);
         pcStart_.assign(n, 0);
         pcEnd_.assign(n, 0);
-        for (auto& v : cands_) v.clear();
-        for (auto& b : bucks_) {
+        // Only the depths the previous call touched hold anything: clearing
+        // every depth ever seen made one deep input slow all later ones.
+        for (std::size_t k = 0; k < usedDepths_; ++k) {
+            cands_[k].clear();
+            auto& b = bucks_[k];
             b.p1.clear(); b.p2.clear(); b.caret.clear(); b.un.clear();
-        }
 #if MP_LEAN_SIMD
-        for (auto& p : prec_) p.clear();
+            prec_[k].clear();
 #endif
+        }
+        usedDepths_ = 0;
         int depth = 0;
         bool expectOperand = true;
         auto& stk = parenStack_;
@@ -219,6 +224,7 @@ protected:
                         prec_.resize(depth+1);
 #endif
                     }
+                    usedDepths_ = std::max(usedDepths_, static_cast<std::size_t>(depth) + 1);
                     cands_[depth].push_back(c);
 #if MP_LEAN_SIMD
                     prec_[depth].push_back(c.prec);
@@ -234,7 +240,8 @@ protected:
             }
         }
 #if MP_LEAN_SIMD
-        for (auto& p : prec_) p.insert(p.end(), 32, 0);
+        for (std::size_t k = 0; k < usedDepths_; ++k)
+            prec_[k].insert(prec_[k].end(), 32, 0);
 #endif
     }
 

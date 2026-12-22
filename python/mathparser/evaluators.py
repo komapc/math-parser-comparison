@@ -469,19 +469,20 @@ class _MP:
             i0 = bisect_left(bk, b)
             i1 = bisect_left(bk, e, lo=i0)
             if i0 < i1:
-                acc = self._range(B, lo, v[bk[i0]][0], depth)
+                acc = self._range(B, lo, v[bk[i0]][0], depth, v, b, bk[i0])
                 for j in range(i0, i1):
                     pos = v[bk[j]][0]
-                    nhi = v[bk[j + 1]][0] if j + 1 < i1 else hi
-                    rhs = self._range(B, pos + 1, nhi, depth)
+                    ne = bk[j + 1] if j + 1 < i1 else e
+                    nhi = v[ne][0] if j + 1 < i1 else hi
+                    rhs = self._range(B, pos + 1, nhi, depth, v, bk[j] + 1, ne)
                     acc = B.binop(BIN_CHAR[self.t[pos].kind], acc, rhs)
                 return acc
         pos = v[b][0]
         if v[b][3]:  # leading unary
-            operand = self._range(B, pos + 1, hi, depth)
+            operand = self._range(B, pos + 1, hi, depth, v, b + 1, e)
             return B.neg(operand) if self.t[pos].kind == MINUS else B.pos(operand)
-        l = self._range(B, lo, pos, depth)
-        r = self._range(B, pos + 1, hi, depth)
+        l = self._range(B, lo, pos, depth, v, b, b)
+        r = self._range(B, pos + 1, hi, depth, v, b + 1, e)
         return B.binop(BIN_CHAR[self.t[pos].kind], l, r)
 
     # sparse table per depth: st[d][k][i] = argmin (_better) over [i, i+2^k)
@@ -554,12 +555,15 @@ class _MP:
         return -2
 
     def parse(self, B):
-        return self._range(B, 0, len(self.t) - 1, 0)
+        v = self.cbd[0] if self.cbd else []
+        return self._range(B, 0, len(self.t) - 1, 0, v, 0, len(v))
 
-    def _range(self, B, lo, hi, depth):
+    # v is this depth's candidate list and v[b:e] its slice inside tokens
+    # lo..hi. Every split knows its children's slices, so only a paren strip
+    # (which changes depth) has to bisect — as in the C++ family.
+    def _range(self, B, lo, hi, depth, v, b, e):
         if lo >= hi:
             raise ValueError("empty sub-expression")
-        v, b, e = self._cand_range(lo, hi, depth)
 
         # flat chain: all candidates share one precedence — fold iteratively.
         # O(1) check via the precomputed next-class-change index.
@@ -567,20 +571,20 @@ class _MP:
             chain_prec, chain_ra = v[b][1], v[b][2]
             if not v[b][3] and self.nd[depth][b] >= e:
                 if not chain_ra:  # left fold
-                    acc = self._range(B, lo, v[b][0], depth)
+                    acc = self._range(B, lo, v[b][0], depth, v, b, b)
                     for i in range(b, e):
                         pos = v[i][0]
                         nhi = v[i + 1][0] if i + 1 < e else hi
-                        rhs = self._range(B, pos + 1, nhi, depth)
+                        rhs = self._range(B, pos + 1, nhi, depth, v, i + 1, i + 1)
                         acc = B.binop(BIN_CHAR[self.t[pos].kind], acc, rhs)
                     return acc
                 # right fold (^)
                 parts = []
                 prev = lo
                 for i in range(b, e):
-                    parts.append(self._range(B, prev, v[i][0], depth))
+                    parts.append(self._range(B, prev, v[i][0], depth, v, i, i))
                     prev = v[i][0] + 1
-                parts.append(self._range(B, prev, hi, depth))
+                parts.append(self._range(B, prev, hi, depth, v, e, e))
                 acc = parts[-1]
                 for idx in range(len(parts) - 2, -1, -1):
                     pos = v[b + idx][0]
@@ -594,15 +598,16 @@ class _MP:
         if s != -1:
             pos = v[s][0]
             if v[s][3]:  # unary
-                operand = self._range(B, pos + 1, hi, depth)
+                operand = self._range(B, pos + 1, hi, depth, v, s + 1, e)
                 return B.neg(operand) if self.t[pos].kind == MINUS else B.pos(operand)
-            l = self._range(B, lo, pos, depth)
-            r = self._range(B, pos + 1, hi, depth)
+            l = self._range(B, lo, pos, depth, v, b, s)
+            r = self._range(B, pos + 1, hi, depth, v, s + 1, e)
             return B.binop(BIN_CHAR[self.t[pos].kind], l, r)
 
         # paren group or leaf
         if self.t[lo].kind == LPAREN and self.pm[lo] == hi - 1:
-            return self._range(B, lo + 1, hi - 1, depth + 1)
+            v, b, e = self._cand_range(lo + 1, hi - 1, depth + 1)
+            return self._range(B, lo + 1, hi - 1, depth + 1, v, b, e)
         if hi - lo == 1:
             tok = self.t[lo]
             if tok.kind == NUM:

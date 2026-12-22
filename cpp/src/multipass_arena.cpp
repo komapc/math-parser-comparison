@@ -189,6 +189,7 @@ public:
 private:
     std::vector<Token>                  tokens_;
     std::vector<ArenaAst::Node>         nodes_;
+    std::size_t usedDepths_ = 0;  // depths filled by the current call
     std::vector<std::vector<Candidate>> candsByDepth_;
     std::vector<Buckets>                bucketsByDepth_;
 #if MP_ARENA_SIMD
@@ -211,13 +212,17 @@ private:
     void buildCandidates() {
         // Clear contents but keep every inner vector's capacity — after a few
         // evals no allocation happens here at all.
-        for (auto& v : candsByDepth_) v.clear();
-        for (auto& b : bucketsByDepth_) {
+        // Only the depths the previous call touched hold anything: clearing
+        // every depth ever seen made one deep input slow all later ones.
+        for (std::size_t k = 0; k < usedDepths_; ++k) {
+            candsByDepth_[k].clear();
+            auto& b = bucketsByDepth_[k];
             b.p1.clear(); b.p2.clear(); b.caret.clear(); b.un.clear();
-        }
 #if MP_ARENA_SIMD
-        for (auto& p : precByDepth_) p.clear();
+            precByDepth_[k].clear();
 #endif
+        }
+        usedDepths_ = 0;
         const std::size_t n = tokens_.size();
         parenMatch_.assign(n, 0);
         int  depth = 0;
@@ -266,6 +271,7 @@ private:
                         precByDepth_.resize(static_cast<std::size_t>(depth) + 1);
 #endif
                     }
+                    usedDepths_ = std::max(usedDepths_, static_cast<std::size_t>(depth) + 1);
                     candsByDepth_[static_cast<std::size_t>(depth)].push_back(c);
 #if MP_ARENA_SIMD
                     precByDepth_[static_cast<std::size_t>(depth)]
@@ -286,7 +292,8 @@ private:
 #if MP_ARENA_SIMD
         // 32 zero bytes of padding so window loads never read out of bounds
         // (zeros match no precedence class).
-        for (auto& p : precByDepth_) p.insert(p.end(), 32, 0);
+        for (std::size_t k = 0; k < usedDepths_; ++k)
+            precByDepth_[k].insert(precByDepth_[k].end(), 32, 0);
 #endif
     }
 
