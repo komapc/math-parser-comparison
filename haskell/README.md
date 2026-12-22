@@ -5,7 +5,7 @@ Idiomatic Haskell port of all fifteen strategies (GHC, `base`/`array`/`container
 ```sh
 python3 bench/gen_corpus.py        # from repo root: generate shared corpora (once)
 cd haskell
-cabal test                         # correctness (615 checks) + differential fuzz
+cabal test                         # correctness (619 checks) + differential fuzz
 cabal run bench                    # cross-check + timing on shared corpora
 cabal run adversarial              # 4 structured shapes: top-down worst cases (now O(n log n)), nestchain, vs reverse Θ(n)
 ```
@@ -73,7 +73,7 @@ and Pratt parsers strict in their (result, rest) pairs). Correctness: all
 corpus expressions agree across all 15 strategies. The leaders are a
 cluster: the pointer classics `ast-recursive-descent` and `ast-pratt` and the
 no-tree `direct-recursive-descent` take the four sizes between them, within
-~5 % of each other, with `direct-reverse` 2–10 % behind `direct-rd` in every
+~5 % of each other, with `direct-reverse` 2–12 % behind `direct-rd` in every
 run (most at n=10000). Before 2026-09-25 the `direct-*` forms led here. The registry helpers
 that build the tree strategies were then marked `INLINE`, and GHC Core shows
 their dictionary-passing workers gone (`$wmkAst`/`$wmkArena`: 11 → 0); since

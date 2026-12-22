@@ -82,7 +82,7 @@ fn find_bench_dir() -> Option<PathBuf> {
 // Loads bench/fuzz/{well_formed,mutated}.txt — the corpus every other
 // language's fuzz test also reads (bench/gen_fuzz.py), on top of (not
 // instead of) this file's own generator above. Generates the files via
-// `python3 bench/gen_fuzz.py` if missing; if that also fails, prints a
+// `python3 bench/gen_fuzz.py` if missing or stale; if that also fails, prints a
 // note and returns None rather than failing the whole suite over missing
 // tooling.
 fn load_shared_fuzz() -> Option<(Vec<String>, Vec<String>)> {
@@ -96,9 +96,11 @@ fn load_shared_fuzz() -> Option<(Vec<String>, Vec<String>)> {
     };
     let wf = bench.join("fuzz").join("well_formed.txt");
     let mu = bench.join("fuzz").join("mutated.txt");
-    if !wf.exists() || !mu.exists() {
-        let script = bench.join("gen_fuzz.py");
-        println!("shared fuzz corpus missing; generating via `python3 {}`", script.display());
+    let script = bench.join("gen_fuzz.py");
+    let mtime = |p: &Path| std::fs::metadata(p).and_then(|m| m.modified()).ok();
+    let stale = |p: &Path| !p.exists() || mtime(p) < mtime(&script);
+    if stale(&wf) || stale(&mu) {
+        println!("shared fuzz corpus missing or older than its generator; generating via `python3 {}`", script.display());
         let ok = Command::new("python3").arg(&script).status().map(|s| s.success()).unwrap_or(false);
         if !ok || !wf.exists() || !mu.exists() {
             println!("note: could not generate shared fuzz corpus (python3 unavailable?); \
@@ -115,11 +117,10 @@ fn load_shared_fuzz() -> Option<(Vec<String>, Vec<String>)> {
     Some((read(&wf), read(&mu)))
 }
 
+/// Same tree over the same leaves means the same operations, so strategies
+/// must return equal values, not merely close ones.
 fn same(a: f64, b: f64) -> bool {
-    if a.is_nan() || b.is_nan() { return a.is_nan() && b.is_nan(); }
-    if a == b { return true; }
-    if a.is_infinite() || b.is_infinite() { return false; }
-    (a - b).abs() <= 1e-6 * a.abs().max(b.abs()).max(1.0)
+    a == b || (a.is_nan() && b.is_nan())
 }
 
 #[test]

@@ -57,3 +57,10 @@ misleading (see the one-pager's note).
 
 For the model-dependence note, run the same script on the 7763 (or older 8573C)
 directories alone and compare labels.
+
+**Known bias in the archived C++ nestchain columns.** Until 2026-12
+`adversarial_bench` cross-checked m=8192 on the same evaluator instances it
+then timed. The top-down family clears one buffer per depth it has ever seen
+on every eval, so its m=512 and m=2048 nestchain cells read too slow in every
+run archived here (~1.7–2.5× at m=512 in a local A/B; other strategies did not
+move). The published tables use m=8192, which is not affected.

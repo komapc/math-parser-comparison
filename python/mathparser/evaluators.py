@@ -628,6 +628,8 @@ def _paren_match(tokens):
             stack.append(i)
         elif k == RPAREN and stack:
             o = stack.pop(); pm[o] = i; pm[i] = o
+    if stack:  # name the real fault, as the fold does
+        raise ValueError("missing ')'")
     return pm
 
 

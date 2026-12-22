@@ -73,10 +73,10 @@ here (an arena of tuples is only slower in CPython; see below). After the
 n=1000; a second pass aimed only at the fold switched it from
 `ArenaBuilder` to `TupleBuilder` (+5…+9 %) and skipped a Python call per
 barrier when there is no segment to fold (+1…+3 %). It is now the fastest
-tree builder at n=10 and 100 (5–8 % ahead of `ast-shunting-yard`) and
-level with `ast-pratt` at n=1000 and 10000 (−0.3…+2.6 %). `direct-reverse`
-is the fastest strategy at every size: +13…+17 % over `direct-rd` at n=10
-and 100, +1…+3 % at n=1000 and 10000, and 6–9 % over `direct-sy`. Median of
+tree builder at n=10 and 100 (5–7 % ahead of `ast-shunting-yard`) and
+level with `ast-pratt` at n=1000 and 10000 (−0.3…+2.5 %). `direct-reverse`
+is the fastest strategy at every size: +11…+15 % over `direct-rd` at n=10
+and 100, +1…+3 % at n=1000 and 10000, and 6–8 % over `direct-sy`. Median of
 three CI runs on one CPU model, AMD EPYC 9V74 (43227113612 / 43227138258 /
 43231342538, 2026-11-12).
 `direct-scannerless` (recursive descent with the lexer fused in — no `Token`

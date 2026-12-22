@@ -26,7 +26,7 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, __file__.rsplit("/", 1)[0])
 from mathparser import all_evaluators  # noqa: E402
-from test_parsers import VARS, nearly  # noqa: E402
+from test_parsers import VARS, same  # noqa: E402
 
 FUZZ_DIR = os.path.join(ROOT, "bench", "fuzz")
 WELL_FORMED_PATH = os.path.join(FUZZ_DIR, "well_formed.txt")
@@ -34,9 +34,11 @@ MUTATED_PATH = os.path.join(FUZZ_DIR, "mutated.txt")
 
 
 def ensure_fuzz_files():
-    if os.path.exists(WELL_FORMED_PATH) and os.path.exists(MUTATED_PATH):
+    gen = os.path.join(ROOT, "bench", "gen_fuzz.py")
+    if all(os.path.exists(p) and os.path.getmtime(p) >= os.path.getmtime(gen)
+           for p in (WELL_FORMED_PATH, MUTATED_PATH)):
         return
-    subprocess.run([sys.executable, os.path.join(ROOT, "bench", "gen_fuzz.py")],
+    subprocess.run([sys.executable, gen],
                     check=True)
 
 
@@ -68,7 +70,7 @@ def main():
         base, base_raised = try_eval(evs[0], expr)
         for ev in evs[1:]:
             val, raised = try_eval(ev, expr)
-            if raised != base_raised or (not raised and not nearly(val, base)):
+            if raised != base_raised or (not raised and not same(val, base)):
                 mismatches += 1
                 print(f"MISMATCH on {expr!r}: {evs[0].name}="
                       f"{'raise' if base_raised else base!r} vs "

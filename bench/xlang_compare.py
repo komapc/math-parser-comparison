@@ -31,7 +31,8 @@ def agree(a, b):
         return True
     if math.isinf(a) or math.isinf(b):
         return False
-    return abs(a - b) <= 1e-9 * max(1.0, abs(a), abs(b))
+    # no absolute floor: with one, a wrong 0 passed for any |value| < 1e-9
+    return abs(a - b) <= 1e-9 * max(abs(a), abs(b))
 
 
 def main():
