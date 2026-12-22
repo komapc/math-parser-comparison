@@ -284,12 +284,13 @@ def readme_tree(D, i=2):
 
 
 def sliver(D):
+    # same definition as compare(): time saved against the rival, 1 - me/rival
     print("### per-run % : fold vs ast-arena / best classic tree, direct-reverse vs direct-rd/sy (all sizes)")
     for l in LANGS:
         for me, rivals in [("multipass-reverse-fold", TREE_CLASSICS), ("direct-reverse", DIRECT_CLASSICS)]:
             for rv in rivals:
-                vals = [(r[rv][i] / r[me][i] - 1) * 100 for r in D[l]["bench"] for i in range(4)]
-                vals1000 = [(r[rv][2] / r[me][2] - 1) * 100 for r in D[l]["bench"]]
+                vals = [(1 - r[me][i] / r[rv][i]) * 100 for r in D[l]["bench"] for i in range(4)]
+                vals1000 = [(1 - r[me][2] / r[rv][2]) * 100 for r in D[l]["bench"]]
                 print(f"  {l:8} {me[:14]:14} vs {SHORT[rv]:10} all12 {min(vals):+.1f}…{max(vals):+.1f}  n=1000 {min(vals1000):+.1f}…{max(vals1000):+.1f}")
 
 

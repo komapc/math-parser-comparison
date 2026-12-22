@@ -102,16 +102,23 @@ bool runShape(const char* title, const std::vector<int>& ms,
     std::vector<std::string> exprs;
     for (int m : ms) exprs.push_back(gen(m));
 
-    const auto evs = all_evaluators();
-    // cross-check on the largest input
-    const double ref = evs.front()->eval(exprs.back());
+    // Cross-check on the largest input, with evaluators of its own: the
+    // top-down family clears one buffer per depth it has ever seen on every
+    // eval, so checking nestchain m=8192 on the timed instances made their
+    // smaller m read up to ~2.5x too slow (until 2026-12).
     bool mismatch = false;
-    for (const auto& ev : evs)
-        if (ev->eval(exprs.back()) != ref) {
-            std::println("MISMATCH [{}]: {} != {}", ev->name(),
-                         ev->eval(exprs.back()), ref);
-            mismatch = true;
-        }
+    {
+        const auto checkers = all_evaluators();
+        const double ref = checkers.front()->eval(exprs.back());
+        for (const auto& ev : checkers)
+            if (const double got = ev->eval(exprs.back()); got != ref) {
+                std::println("MISMATCH [{}]: {} != {}", ev->name(), got, ref);
+                mismatch = true;
+            }
+    }
+
+    // Sizes run in ascending order below, for the same reason.
+    const auto evs = all_evaluators();
 
     // Interleaved round-robin, best of 5 per cell — see corpus_bench.cpp.
     const double inf = std::numeric_limits<double>::infinity();
