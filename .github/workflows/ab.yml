@@ -1,15 +1,13 @@
 # TEMPORARY (tuning A/B; removed before merge): builds three commits in one
 # job and runs their benches interleaved, rotating the order each round.
-#   base = main, v1 = fold without lookahead + Python method caching,
-#   v2 = v1 + linear arena evaluation (C++ and Rust only)
+#   base = main, v1 = the version proposed for merging
 name: ab
 on:
   pull_request:
 permissions:
   contents: read
 env:
-  V1: 033a62c4e2c0070a2c7e6ec3c4fbf5841d8a9cd5
-  V2: ad39deb455869ec3667181f8c3ee521e5d9f6479
+  V1: abf43ba332e88dbe177b11c6040464eb4fa60405
 defaults:
   run:
     shell: bash
@@ -21,7 +19,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        lang: [cpp, rust, python]
+        lang: [cpp, rust]
         rep: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@v7
@@ -31,20 +29,19 @@ jobs:
           python3 bench/gen_corpus.py
           git worktree add ../base origin/main
           git worktree add ../v1 $V1
-          git worktree add ../v2 $V2
-          for d in base v1 v2; do mkdir -p ../$d/bench/corpus; cp bench/corpus/* ../$d/bench/corpus/; done
+          for d in base v1; do mkdir -p ../$d/bench/corpus; cp bench/corpus/* ../$d/bench/corpus/; done
       - name: build
         run: |
           case ${{ matrix.lang }} in
             cpp)
               sudo apt-get update -qq && sudo apt-get install -y -qq g++-14 >/dev/null
-              for d in base v1 v2; do
+              for d in base v1; do
                 cmake -S ../$d/cpp -B ../$d/build -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=g++-14 >/dev/null
                 cmake --build ../$d/build -j --target corpus_bench adversarial_bench >/dev/null
               done ;;
             rust)
               (cd rust && rustup toolchain install)
-              for d in base v1 v2; do (cd ../$d/rust && cargo build -q --release --bin bench --bin adversarial); done ;;
+              for d in base v1; do (cd ../$d/rust && cargo build -q --release --bin bench --bin adversarial); done ;;
           esac
       - name: run
         run: |
@@ -66,6 +63,6 @@ jobs:
           if [ ${{ matrix.lang }} = python ]; then
             order=("base v1" "v1 base" "base v1")
           else
-            order=("base v1 v2" "v1 v2 base" "v2 base v1")
+            order=("base v1" "v1 base" "base v1" "v1 base")
           fi
           for o in "${order[@]}"; do for d in $o; do one $d; done; done
