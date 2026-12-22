@@ -375,15 +375,22 @@ and *loses* three, all to the faster top-down member per run: Rust nestchain
 shapes there is no split to search for; the buffered form still writes and
 re-reads its item list, which is probably what it pays for there.
 
-**Open caveat, Rust and Python.** The C++ and Haskell top-down parsers hand
+**Caveat, Rust and Python.** The C++ and Haskell top-down parsers hand
 each sub-range its slice of the candidate list; the Rust and Python ports
-binary-search for it on every call. That is an optimisation the rivals were
-not offered in the [tuning pass](bench/TUNING.md). A local, unpublished A/B
-of the missing change speeds the Rust family up by ~10–55 % on the corpus. The
-fused form's Rust margin then drops from ~69 % to ~15 % on powchain and to
-nothing on towerchain, and it falls ~5 % behind on sumchain; in Python the
-margins shrink but hold. Until this is measured on CI, read the Rust family
-column as "against the family as ported".
+behind the published tables binary-search for it on every call. A CI A/B of
+the missing change (run 51063994370, six jobs per language on mixed CPUs)
+speeds the Rust family up by 16–81 % on the corpus (medians) and by up to
+2.8× on the chains. Against the fastest family member the fused form's Rust
+margin drops from +72…+74 % to +13…+26 % on powchain and from +57…+61 % to
++2…+13 % on towerchain; on sumchain it loses in five of six jobs (−56…−30 %)
+and wins one (+11 %). In Python it stays ahead everywhere, by 8–44 %.
+So read the Rust and Python family columns as "against the family as ported".
+
+The member that overtakes it, `direct-mp`, builds no tree, and the fused form
+does. **Like for like the bottom-up side stays ahead in every cell of every
+job**, with the faster rivals: the fused form leads the tree-building members
+by 14–46 % in Rust and 20–46 % in Python, and `direct-reverse` leads
+`direct-mp` by 34–56 % and 29–53 %.
 
 The top-down variants answer "where is the loosest operator in this range?" by
 scanning. Two structured inputs make that quadratic:

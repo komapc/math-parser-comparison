@@ -138,9 +138,11 @@ cells). The buffered `multipass-reverse` leads in 18 of the 24, ties three
 and loses three: Rust nestchain (by 24–35 %), C++ sumchain (2–28 %) and
 Python sumchain (7–8 %).
 
-The Rust and Python top-down ports still lack an optimisation their C++ and
-Haskell versions have; in a local test it removes the fused form's Rust lead
-on towerchain and sumchain ([caveat](FINDINGS.md#result-2--vs-its-family-the-fused-form-is-ahead-on-every-tested-input)).
+The published Rust and Python top-down ports lack an optimisation their C++
+and Haskell versions have. A CI A/B shows that with it the no-tree `direct-mp`
+overtakes the fused form, which builds a tree, on Rust sumchain. Like for like
+(tree against tree, no-tree against no-tree) the bottom-up forms stay ahead on
+every input in both languages ([caveat](FINDINGS.md#result-2--vs-its-family-the-fused-form-is-ahead-on-every-tested-input)).
 
 "Before" is the last pre-fix CI run; "after" is the 2026-11-12 runs on EPYC
 9V74, after the top-down members stopped paying per-call allocations the
