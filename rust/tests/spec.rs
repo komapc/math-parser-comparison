@@ -48,7 +48,8 @@ fn nearly(a: f64, b: f64) -> bool {
     if a.is_nan() || b.is_nan() { return a.is_nan() && b.is_nan(); }
     if a == b { return true; }
     if a.is_infinite() || b.is_infinite() { return false; }
-    (a - b).abs() <= 1e-9 * a.abs().max(b.abs()).max(1.0)
+    // no absolute floor: with one, a wrong 0 passed for any |value| < 1e-9
+    (a - b).abs() <= 1e-9 * a.abs().max(b.abs())
 }
 
 #[test]
@@ -75,7 +76,18 @@ fn spec() {
             }
         }
     }
+    // the bottom-up pair must name an unclosed '(' as such
+    for ev in evs.iter_mut().filter(|e| matches!(e.name(), "multipass-reverse" | "multipass-reverse-fold")) {
+        for src in ["((a", "a + (b"] {
+            checks += 1;
+            let msg = ev.eval(src, Some(&vars)).map_err(|e| e.to_string());
+            if msg != Err("missing ')'".to_string()) {
+                failures += 1;
+                println!("FAIL {:<24} {:<20} gave {:?}, want missing ')'", ev.name(), src, msg);
+            }
+        }
+    }
     println!("{} checks across {} evaluators, {} failure(s)", checks, evs.len(), failures);
-    assert_eq!(checks, 615);
+    assert_eq!(checks, 619);
     assert_eq!(failures, 0);
 }

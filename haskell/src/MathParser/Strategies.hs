@@ -589,7 +589,7 @@ reverseMpParse toks = reduceRange 0 (n - 1)
           | i >= hi   = if expect then error "unexpected end of sub-expression" else []
           | otherwise = case tKind (arr ! i) of
               KLParen -> let j = pm ! i
-                         in if j < 0 then error "mismatched parentheses"
+                         in if j < 0 then error "missing ')'"
                             else ROpd (reduceRange (i + 1) j) : build (j + 1) False
               KNum    -> ROpd (sNum (tVal (arr ! i)))           : build (i + 1) False
               KVar    -> ROpd (sVar (round (tVal (arr ! i))))   : build (i + 1) False

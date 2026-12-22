@@ -19,7 +19,7 @@ module Main (main) where
 
 import Control.Exception (SomeAsyncException, SomeException, evaluate, fromException, tryJust)
 import Control.Monad (unless, when)
-import System.Directory (doesFileExist)
+import System.Directory (doesFileExist, getModificationTime)
 import System.Exit (exitFailure, exitSuccess)
 import System.IO (hFlush, stdout)
 import System.Process (callProcess)
@@ -31,12 +31,10 @@ import MathParser.Strategies
 env :: Env
 env i = case i of 0 -> 2; 1 -> 3; 2 -> 4; 3 -> 5; _ -> 0
 
-nearly :: Double -> Double -> Bool
-nearly a b
-  | isNaN b   = isNaN a
-  | a == b    = True            -- covers ±inf
-  | isInfinite a || isInfinite b = False
-  | otherwise = abs (a - b) <= 1e-9 * maximum [1, abs a, abs b]
+-- Same tree over the same leaves means the same operations, so strategies
+-- must return equal values, not merely close ones.
+same :: Double -> Double -> Bool
+same a b = a == b || (isNaN a && isNaN b)
 
 fuzzDir :: String
 fuzzDir = "../bench/fuzz"  -- relative to the haskell/ package root, matching
@@ -47,7 +45,8 @@ wellFormedPath, mutatedPath :: String
 wellFormedPath = fuzzDir ++ "/well_formed.txt"
 mutatedPath = fuzzDir ++ "/mutated.txt"
 
--- Generates bench/fuzz/*.txt via bench/gen_fuzz.py if missing. Unlike the
+-- Generates bench/fuzz/*.txt via bench/gen_fuzz.py if missing or older
+-- than the generator. Unlike the
 -- C++/Rust shared-corpus checks (which skip gracefully if python3 isn't
 -- available), this is Haskell's ONLY fuzz coverage, so a missing corpus
 -- fails loudly with a clear fix rather than silently skipping the one real
@@ -56,8 +55,15 @@ ensureFuzzFiles :: IO ()
 ensureFuzzFiles = do
   haveWf <- doesFileExist wellFormedPath
   haveMu <- doesFileExist mutatedPath
-  unless (haveWf && haveMu) $ do
-    putStrLn "shared fuzz corpus missing; generating via `python3 ../bench/gen_fuzz.py`"
+  fresh <- if haveWf && haveMu
+    then do
+      gen <- getModificationTime "../bench/gen_fuzz.py"
+      wf  <- getModificationTime wellFormedPath
+      mu  <- getModificationTime mutatedPath
+      pure (wf >= gen && mu >= gen)
+    else pure False
+  unless fresh $ do
+    putStrLn "shared fuzz corpus missing or older than its generator; generating via `python3 ../bench/gen_fuzz.py`"
     callProcess "python3" ["../bench/gen_fuzz.py"]
     haveWf' <- doesFileExist wellFormedPath
     haveMu' <- doesFileExist mutatedPath
@@ -125,7 +131,7 @@ checkAll (ref : rest) expr = do
                           pure $ case r of
                             Nothing -> Just (hangMsg ev)
                             Just (val, threw) ->
-                              if threw /= baseThrew || (not threw && not (nearly val baseVal))
+                              if threw /= baseThrew || (not threw && not (same val baseVal))
                                 then Just (mismatchMsg ref expr baseVal baseThrew ev val threw)
                                 else Nothing)
                        rest

@@ -131,8 +131,8 @@ int main() {
         for (const auto& e : errs)  checkError(*ev, e);
     }
 
-    // The two bottom-up strategies match parentheses up front, so an unclosed
-    // '(' must be reported as such, not as a downstream "empty sub-expression".
+    // The two bottom-up strategies must report an unclosed '(' as such (the
+    // buffered one from its paren prepass, the fold from its frame stack), not as a downstream "empty sub-expression".
     for (auto& ev : evs) {
         const std::string_view name = ev->name();
         if (name != "multipass-reverse" && name != "multipass-reverse-fold") continue;

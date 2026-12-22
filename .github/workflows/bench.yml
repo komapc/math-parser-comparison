@@ -16,6 +16,9 @@ on:
       - 'haskell/**'
       - 'rust/**'
       - 'bench/**'
+      # archived runs and prose cannot change a number
+      - '!bench/results/**'
+      - '!**/*.md'
       - '.github/workflows/bench.yml'
 
 permissions:

@@ -30,14 +30,8 @@ def load(size):
 
 
 def same(a, b):
-    import math
-    if math.isnan(a) and math.isnan(b):
-        return True
-    if a == b:
-        return True
-    if math.isinf(a) or math.isinf(b):
-        return False
-    return abs(a - b) <= 1e-6 * max(1.0, abs(a), abs(b))
+    # equal, not close: same tree, same operations (NaN matches NaN)
+    return a == b or (a != a and b != b)
 
 
 def correctness(corpora):

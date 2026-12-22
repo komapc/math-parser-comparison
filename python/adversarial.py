@@ -68,17 +68,20 @@ def nest_chain(m):
 
 
 def run_shape(title, gen, leaves):
+    """Time one shape; True iff a strategy disagreed (the caller exits 1)."""
     print(f"-- {title} --")
     print(f"{'strategy':<26}" + "".join(f"{'m=' + str(m):>12}" for m in SIZES)
           + "   (ns/leaf; flat = linear, ~4x/col = quadratic)")
     exprs = [gen(m) for m in SIZES]
     evs = all_evaluators()
 
+    mismatch = False
     ref = evs[0].eval(exprs[-1])
     for ev in evs:
         got = ev.eval(exprs[-1])
         if got != ref:
             print(f"MISMATCH [{ev.name}]: {got} != {ref}")
+            mismatch = True
 
     # Interleaved round-robin, best of REPS per cell — see bench.py.
     best = [[float("inf")] * len(SIZES) for _ in evs]
@@ -93,6 +96,7 @@ def run_shape(title, gen, leaves):
             row += f"{best[k][i] / leaves(m) * 1e9:>12.0f}"
         print(row)
     print()
+    return mismatch
 
 
 def _time_one(ev, expr):
@@ -103,14 +107,18 @@ def _time_one(ev, expr):
 
 def run():
     print("== Python: adversarial chains (structured inputs) ==\n")
-    run_shape("powchain: b^e * b^e / ... (mixed precedence)",
+    bad = False
+    bad |= run_shape("powchain: b^e * b^e / ... (mixed precedence)",
               pow_chain, lambda m: 2 * m)
-    run_shape("towerchain: 1^1^...^1 * 1 * ... (flat-check attack)",
+    bad |= run_shape("towerchain: 1^1^...^1 * 1 * ... (flat-check attack)",
               tower_chain, lambda m: m + 1)
-    run_shape("sumchain: 1 + 2 - 3 + ... (single precedence — control)",
+    bad |= run_shape("sumchain: 1 + 2 - 3 + ... (single precedence — control)",
               sum_chain, lambda m: m)
-    run_shape("nestchain: (((...(1 + 1)...) + 1) (deep nesting — bottom-up's turn)",
+    bad |= run_shape("nestchain: (((...(1 + 1)...) + 1) (deep nesting — bottom-up's turn)",
               nest_chain, lambda m: m + 1)
+    if bad:
+        print("FAIL: one or more evaluators disagreed on an adversarial input.")
+        return 1
     return 0
 
 

@@ -32,7 +32,7 @@ impl<V: Copy> RevState<V> {
     pub fn new() -> Self { RevState { pm: Vec::new(), items: Vec::new(), stack: Vec::new() } }
 }
 
-fn paren_match(t: &[Token], pm: &mut Vec<u32>, stack: &mut Vec<u32>) {
+fn paren_match(t: &[Token], pm: &mut Vec<u32>, stack: &mut Vec<u32>) -> Result<(), Error> {
     pm.clear();
     pm.resize(t.len(), 0);
     stack.clear();
@@ -45,11 +45,14 @@ fn paren_match(t: &[Token], pm: &mut Vec<u32>, stack: &mut Vec<u32>) {
             _ => {}
         }
     }
+    // name the real fault, as the fold does
+    if !stack.is_empty() { return Err(Error("missing ')'".into())); }
+    Ok(())
 }
 
 pub fn reverse_parse<B: Builder>(t: &[Token], b: &mut B, st: &mut RevState<B::V>) -> Result<B::V, Error>
 where B::V: Copy {
-    paren_match(t, &mut st.pm, &mut st.stack);
+    paren_match(t, &mut st.pm, &mut st.stack)?;
     st.items.clear();
     st.items.reserve(t.len());
     let mut r = Rev { t, pm: &st.pm, items: &mut st.items };

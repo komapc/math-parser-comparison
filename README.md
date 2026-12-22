@@ -15,10 +15,12 @@ Just the verdict, one page: **[docs/one-pager.md](docs/one-pager.md)**.
 - **It is correct.** All 15 strategies share one lexer, one grammar and one
   spec suite, and must agree on 6 000 fuzzed inputs per run, in every
   language and across languages.
-- **Against its own top-down family, it is ahead on every tested input.** Its
-  worst case is its average case. The top-down variants needed scan budgets,
-  buckets and SIMD just to stay O(n log n), and they still trail by
-  1.5–4.9× on their own worst-case shape.
+- **Against its own top-down family, the fused form is ahead on every tested
+  input.** The buffered form leads on the random corpus and on powchain but
+  not everywhere (see Result 2). The worst case
+  of both is their average case. The top-down variants needed scan budgets,
+  buckets and SIMD just to stay O(n log n), and they still trail
+  the fused form by 1.9–4.7× on their own C++ worst-case shapes.
 - **Against the classic parsers, it is a peer in C++, Rust and Python, not
   a winner, and behind in Haskell.** That is after a
   [same-rules tuning pass](bench/TUNING.md) that offered every
@@ -77,10 +79,10 @@ fold-only pass: a list-of-tuples arena bought nothing in CPython
 - **C++:** the fastest of nine tree builders on the random corpus, but only
   3–5 % ahead of `ast-arena` — positive in all 12 size×run measurements and
   in every earlier 9V74 batch: a consistent sliver, not a margin.
-- **Rust:** level with `ast-arena`: −1.4…+2.0 % over the four sizes on this
+- **Rust:** level with `ast-arena`: −1.4…+1.9 % over the four sizes on this
   CPU, 4–5 % behind on the EPYC 7763.
 - **Python:** level. Built as nested tuples, like the classics, it ties
-  `ast-pratt` at n=1000 and 10000 (−0.3…+2.6 %) and is 5–8 % ahead of the
+  `ast-pratt` at n=1000 and 10000 (−0.3…+2.5 %) and is 5–7 % ahead of the
   fastest classic (`ast-shunting-yard`) at n=10 and 100.
 - **Haskell:** it loses — ~1.15× behind `ast-rd` up to n=1000, ~1.3× at
   n=10000. Every arena form trails the pointer classics there: contiguous
@@ -89,17 +91,17 @@ fold-only pass: a list-of-tuples arena bought nothing in CPython
 - **Structured shapes:** leads in C++ everywhere; in Rust clearly ahead on
   nestchain, within 1–7 % on the other three; in Python it ties `ast-pratt`
   on nestchain and trails it on the other three by 1–13 %.
-- The buffered `multipass-reverse` sits ~1.35–1.4× behind the fold.
+- The buffered `multipass-reverse` sits ~1.3–1.5× behind the fold.
 
 **No-tree form (`direct-reverse`):**
 - **C++:** level with `direct-shunting-yard` on the random corpus
   (−1.5…+0.3 %, both at ~40 ns/leaf); 16–21 % behind it on nestchain.
-- **Rust:** loses to the tuned `direct-rd` on the random corpus (−3…−6 %);
+- **Rust:** loses to the tuned `direct-rd` on the random corpus (−3…−7 %);
   ahead on every structured shape.
 - **Python:** ahead of `direct-rd` on the random corpus at every size
-  (+1…+17 %, +2…+3 % at n=1000); loses powchain by 3–5 %, clearly ahead on
+  (+1…+15 %, +2…+3 % at n=1000); loses powchain by 3–5 %, clearly ahead on
   towerchain and nestchain.
-- **Haskell:** 2–10 % behind `direct-rd` on the random corpus; ties
+- **Haskell:** 2–12 % behind `direct-rd` on the random corpus; ties
   powchain and sumchain, loses the other two shapes.
 
 The lexer-free control `direct-scannerless` sits ~16–35 % below the fastest
@@ -108,7 +110,7 @@ is the shared lexer, measured — see "Same rules" below. Every input ×
 language, labelled: [one-pager](docs/one-pager.md); full prose:
 [FINDINGS.md](FINDINGS.md).
 
-## Result 2 — vs its family: ahead on every tested input
+## Result 2 — vs its family: the fused form is ahead on every tested input
 
 The top-down `multipass` variants build the same tree by scanning for the
 loosest operator and splitting. That scan is attackable: a flat
@@ -131,12 +133,21 @@ the buffered form by 1.4–3.5× and the fused form by 1.9–4.7×. Bottom-up's
 own worst case, deep parenthesis nesting, is flat too, and the fused form is
 the fastest tree builder there (27 vs `ast-arena` 38 ns/leaf at m=8192).
 
+"Ahead on every tested input" is the fused form's result (all 24 family
+cells). The buffered `multipass-reverse` leads in 18 of the 24, ties three
+and loses three: Rust nestchain (by 24–35 %), C++ sumchain (2–28 %) and
+Python sumchain (7–8 %).
+
+The Rust and Python top-down ports still lack an optimisation their C++ and
+Haskell versions have; in a local test it removes the fused form's Rust lead
+on towerchain and sumchain ([caveat](FINDINGS.md#result-2--vs-its-family-the-fused-form-is-ahead-on-every-tested-input)).
+
 "Before" is the last pre-fix CI run; "after" is the 2026-11-12 runs on EPYC
 9V74, after the top-down members stopped paying per-call allocations the
 fold never paid. The two columns ran on different runners, so compare within
 a column. † `multipass-bfs`'s O(1) splits dodge the powchain, but a
 `^`-tower catches it the same way.
-[Details.](FINDINGS.md#result-2--vs-its-family-ahead-on-every-tested-input)
+[Details.](FINDINGS.md#result-2--vs-its-family-the-fused-form-is-ahead-on-every-tested-input)
 
 Correctness: curated spec suites and differential fuzzing in all four
 languages — all fifteen strategies must agree, value or

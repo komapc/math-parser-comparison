@@ -2,7 +2,7 @@
 -- Variable environment a=2, b=3, c=4, d=5. Exit 1 on any failure.
 module Main (main) where
 
-import Control.Exception (SomeException, evaluate, try)
+import Control.Exception (ErrorCall (..), SomeException, evaluate, try)
 import System.Exit (exitFailure, exitSuccess)
 import Text.Printf (printf)
 
@@ -52,7 +52,7 @@ nearly a b
   | isNaN b   = isNaN a
   | a == b    = True            -- covers ±inf
   | isInfinite a || isInfinite b = False
-  | otherwise = abs (a - b) <= 1e-9 * maximum [1, abs a, abs b]
+  | otherwise = abs (a - b) <= 1e-9 * max (abs a) (abs b)   -- no absolute floor: a wrong 0 must fail
 
 main :: IO ()
 main = do
@@ -67,7 +67,21 @@ checkOne :: Evaluator -> IO (Int, Int)
 checkOne ev = do
   vs <- mapM (checkValue ev) cases
   es <- mapM (checkError ev) errs
-  pure (length vs + length es, length (filter not vs) + length (filter not es))
+  -- the bottom-up pair must name an unclosed '(' as such
+  us <- if evName ev `elem` ["multipass-reverse", "multipass-reverse-fold"]
+          then mapM (checkUnclosed ev) ["((a", "a + (b"]
+          else pure []
+  let rs = vs ++ es ++ us
+  pure (length rs, length (filter not rs))
+
+checkUnclosed :: Evaluator -> String -> IO Bool
+checkUnclosed ev expr = do
+  r <- try (evaluate (evRun ev env expr)) :: IO (Either ErrorCall Double)
+  case r of
+    Left (ErrorCall "missing ')'") -> pure True
+    _ -> do
+      printf "FAIL [%-26s] %s: expected \"missing ')'\"\n" (evName ev) (show expr)
+      pure False
 
 -- True if the case passed.
 checkValue :: Evaluator -> (String, Double) -> IO Bool

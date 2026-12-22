@@ -53,21 +53,30 @@ fn time_ns(ev: &mut dyn Evaluator, expr: &str) -> f64 {
     ns
 }
 
-fn run_shape(title: &str, ms: &[usize], gen: fn(usize) -> String, leaves: fn(usize) -> usize) {
+/// Returns true iff a strategy disagreed; `main` then exits nonzero, so CI fails.
+fn run_shape(title: &str, ms: &[usize], gen: fn(usize) -> String, leaves: fn(usize) -> usize) -> bool {
     println!("-- {} --", title);
     print!("{:<26}", "strategy");
     for &m in ms { print!("{:>12}", format!("m={}", m)); }
     println!("   (ns/leaf; flat = linear, ~4x/col = quadratic)");
 
     let exprs: Vec<String> = ms.iter().map(|&m| gen(m)).collect();
-    let mut evs = all_evaluators();
-    // cross-check on the largest input
+    // Cross-check on the largest input, on evaluators of its own: the family
+    // keeps per-depth buffers, so a deep input would slow the timed smaller
+    // sizes (see cpp/bench/adversarial_bench.cpp).
+    let mut mismatch = false;
+    let mut checkers = all_evaluators();
     let last = exprs.last().unwrap();
-    let reference = evs[0].eval(last, None).unwrap_or(f64::NAN);
-    for ev in evs.iter_mut() {
+    let reference = checkers[0].eval(last, None).unwrap_or(f64::NAN);
+    for ev in checkers.iter_mut() {
         let got = ev.eval(last, None).unwrap_or(f64::NAN);
-        if got != reference { println!("MISMATCH [{}]: {} != {}", ev.name(), got, reference); }
+        if got != reference {
+            println!("MISMATCH [{}]: {} != {}", ev.name(), got, reference);
+            mismatch = true;
+        }
     }
+    drop(checkers);
+    let mut evs = all_evaluators();
     // Interleaved round-robin, best of 5 per cell — see bench.rs.
     let mut best = vec![vec![f64::INFINITY; ms.len()]; evs.len()];
     for i in 0..ms.len() {
@@ -85,15 +94,22 @@ fn run_shape(title: &str, ms: &[usize], gen: fn(usize) -> String, leaves: fn(usi
         println!();
     }
     println!();
+    mismatch
 }
 
 fn main() {
-    with_big_stack(|| {
+    let mismatch = with_big_stack(|| {
         println!("== Rust: adversarial chains (structured inputs) ==\n");
         let ms = [512, 2048, 8192];
-        run_shape("powchain: b^e * b^e / ... (mixed precedence)", &ms, pow_chain, |m| 2 * m);
-        run_shape("towerchain: 1^1^...^1 * 1 * ... (flat-check attack)", &ms, tower_chain, |m| m + 1);
-        run_shape("sumchain: 1 + 2 - 3 + ... (single precedence — control)", &ms, sum_chain, |m| m);
-        run_shape("nestchain: (((...(1 + 1)...) + 1) (deep nesting — bottom-up's turn)", &ms, nest_chain, |m| m + 1);
+        let mut bad = false;
+        bad |= run_shape("powchain: b^e * b^e / ... (mixed precedence)", &ms, pow_chain, |m| 2 * m);
+        bad |= run_shape("towerchain: 1^1^...^1 * 1 * ... (flat-check attack)", &ms, tower_chain, |m| m + 1);
+        bad |= run_shape("sumchain: 1 + 2 - 3 + ... (single precedence — control)", &ms, sum_chain, |m| m);
+        bad |= run_shape("nestchain: (((...(1 + 1)...) + 1) (deep nesting — bottom-up's turn)", &ms, nest_chain, |m| m + 1);
+        bad
     });
+    if mismatch {
+        println!("FAIL: one or more evaluators disagreed on an adversarial input.");
+        std::process::exit(1);
+    }
 }
