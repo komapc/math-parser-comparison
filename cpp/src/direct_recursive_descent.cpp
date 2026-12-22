@@ -37,13 +37,14 @@ private:
     const double* vars_ = nullptr;
 
     const Token& peek() const { return cur_; }
-    Token take() { const Token t = cur_; cur_ = lx_.next(); return t; }
+    void advance() { cur_ = lx_.next(); }  // read cur_ first; no token copy
     bool check(TokenType t) const { return peek().type == t; }
 
     double expr() {
         double l = term();
         while (check(TokenType::Plus) || check(TokenType::Minus)) {
-            const TokenType op = take().type;
+            const TokenType op = cur_.type;
+            advance();
             const double r = term();
             l = (op == TokenType::Plus) ? l + r : l - r;
         }
@@ -52,7 +53,8 @@ private:
     double term() {
         double l = unaryRule();
         while (check(TokenType::Star) || check(TokenType::Slash)) {
-            const TokenType op = take().type;
+            const TokenType op = cur_.type;
+            advance();
             const double r = unaryRule();
             l = (op == TokenType::Star) ? l * r : l / r;
         }
@@ -60,7 +62,8 @@ private:
     }
     double unaryRule() {
         if (check(TokenType::Plus) || check(TokenType::Minus)) {
-            const TokenType op = take().type;
+            const TokenType op = cur_.type;
+            advance();
             const double v = unaryRule();
             return (op == TokenType::Minus) ? -v : v;
         }
@@ -69,25 +72,30 @@ private:
     double power() {
         const double base = primary();
         if (check(TokenType::Caret)) {
-            take();
+            advance();
             return std::pow(base, unaryRule());
         }
         return base;
     }
     double primary() {
-        if (check(TokenType::Number)) return take().value;
+        if (check(TokenType::Number)) {
+            const double v = cur_.value;
+            advance();
+            return v;
+        }
         if (check(TokenType::Ident)) {
-            const int idx = static_cast<int>(take().value);
+            const int idx = static_cast<int>(cur_.value);
+            advance();
             return vars_ ? vars_[idx] : 0.0;
         }
         if (check(TokenType::LParen)) {
-            take();
+            advance();
             const double v = expr();
             if (!check(TokenType::RParen)) {
                 throw std::runtime_error("expected ')' at position " +
                                          std::to_string(peek().pos));
             }
-            take();
+            advance();
             return v;
         }
         throw std::runtime_error("expected number or '(' at position " +

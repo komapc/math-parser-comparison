@@ -45,7 +45,7 @@ private:
     std::vector<ArenaAst::Node>& nodes_;
 
     const Token& peek() const { return cur_; }
-    Token take() { const Token t = cur_; cur_ = lx_.next(); return t; }
+    void advance() { cur_ = lx_.next(); }  // read cur_ first; no token copy
     bool check(TokenType t) const { return peek().type == t; }
 
     int emit(ArenaAst::Node n) {
@@ -56,7 +56,8 @@ private:
     int expr() {
         int l = term();
         while (check(TokenType::Plus) || check(TokenType::Minus)) {
-            const TokenType op = take().type;
+            const TokenType op = cur_.type;
+            advance();
             const int r = term();
             l = emit({op == TokenType::Plus ? ArenaAst::K::Add : ArenaAst::K::Sub, l, r, 0, 0.0});
         }
@@ -65,7 +66,8 @@ private:
     int term() {
         int l = unaryRule();
         while (check(TokenType::Star) || check(TokenType::Slash)) {
-            const TokenType op = take().type;
+            const TokenType op = cur_.type;
+            advance();
             const int r = unaryRule();
             l = emit({op == TokenType::Star ? ArenaAst::K::Mul : ArenaAst::K::Div, l, r, 0, 0.0});
         }
@@ -73,7 +75,8 @@ private:
     }
     int unaryRule() {
         if (check(TokenType::Plus) || check(TokenType::Minus)) {
-            const TokenType op = take().type;
+            const TokenType op = cur_.type;
+            advance();
             const int operand = unaryRule();
             // materialise Pos like every other strategy, so all builders
             // produce structurally identical trees
@@ -85,7 +88,7 @@ private:
     int power() {
         const int base = primary();
         if (check(TokenType::Caret)) {
-            take();
+            advance();
             const int exp = unaryRule();
             return emit({ArenaAst::K::Pow, base, exp, 0, 0.0});
         }
@@ -93,19 +96,23 @@ private:
     }
     int primary() {
         if (check(TokenType::Number)) {
-            return emit({ArenaAst::K::Num, -1, -1, 0, take().value});
+            const double v = cur_.value;
+            advance();
+            return emit({ArenaAst::K::Num, -1, -1, 0, v});
         }
         if (check(TokenType::Ident)) {
-            return emit({ArenaAst::K::Var, -1, -1, static_cast<int>(take().value), 0.0});
+            const int idx = static_cast<int>(cur_.value);
+            advance();
+            return emit({ArenaAst::K::Var, -1, -1, idx, 0.0});
         }
         if (check(TokenType::LParen)) {
-            take();
+            advance();
             const int e = expr();
             if (!check(TokenType::RParen)) {
                 throw std::runtime_error("expected ')' at position " +
                                          std::to_string(peek().pos));
             }
-            take();
+            advance();
             return e;
         }
         throw std::runtime_error("expected number, variable or '(' at position " +
