@@ -42,6 +42,9 @@ strategy faster). Run IDs are `ab` workflow runs.
 | Haskell | the same `elem` change | multipass candidates, reverse-mp | within noise | no (they serve as controls) | 43111184403 |
 | Haskell | pending level as (kind, operand) arguments, not `Maybe (Op, r)`; sign and `^ leaf` fast paths | fold (tree + direct) | relative to controls: tree powchain +4 %, but sumchain −2.6 % and nestchain −3.9 % | no | 43180075680 |
 | Haskell | sign and `^ leaf` fast paths only (old `Maybe` pending) | fold (tree + direct) | relative to controls: tree powchain +4 %, sumchain −2.1 %, nestchain −2.0 %; direct form flat | no | 43181187054 |
+| Rust | each sub-range receives its slice of the candidate list instead of binary-searching for it (C++ and Haskell already did); only the depths used by the previous call are cleared | top-down family | corpus +16…+81 %, powchain +74…+178 %, towerchain +56…+118 %, sumchain +55…+159 %, nestchain flat | yes | 51063994370 |
+| Python | the same slice passing | top-down family | corpus +9…+23 %, chains +12…+26 %, nestchain +7…+9 % | yes | 51063994370 |
+| C++ | clear only the depths used by the previous call | top-down family | corpus and chains within the controls; `direct-mp` −1…−4 % | no | 51063994370 |
 
 ### Second pass on the fused form only (2026-11-12)
 
