@@ -81,6 +81,14 @@ version that was kept, against `main`.
 | Rust | no lookahead slot | fold (tree + direct) | corpus +4…+11 %, but −8…−18 % on all four shapes | no | 51070414539 |
 | Python | builder methods cached in locals; the fold's closures written out | RD, Pratt, SY, fold (tree + direct) | nothing beyond the controls; SY powchain −9 % | no | 51070414539 |
 
+**Not offered to the rivals: the C++ lookahead slot.** `direct-sy` and
+`ast-sy` read their tokens in a plain loop and never had one. The C++
+recursive-descent and Pratt parsers keep the current token in a member,
+which their call structure needs in some form; reading tokens at the point of
+use there has not been tried. So the C++ no-tree margin over `direct-sy` is
+like for like in this respect, and the ones over `direct-rd` and `ast-arena`
+may partly be this technique.
+
 **Weak spot: C++ sumchain.** In the second run the kept version of the tree
 form measured −9 % there (−17…+1 % over six jobs). Untouched strategies moved
 from −34 to +70 % in the same cell, so the rules do not count it as a worse
@@ -146,3 +154,33 @@ Three went against the fused form, all in code that did not change. The
 pooling depth per column (`POOL_DEPTH` in `tables.py`) now lists which
 earlier batches still share both sides' code with this one; see
 [results/README.md](results/README.md).
+
+### After the 2026-12 passes
+
+The tables were regenerated from runs 51084335687, 51084354463 and
+51085916658 (2026-12-22, commit 7d7d25c, EPYC 9V74). Against the batch
+above, 17 of the 72 labels changed. Eleven went for the fused form:
+
+- **C++, no-tree form:** all six cells (tie, narrowly ahead or loses → best;
+  nestchain loses → narrowly ahead). The lookahead slot is gone.
+- **C++, tree form:** the corpus at both sizes and towerchain (narrowly
+  ahead → best).
+- **Rust, tree form:** towerchain (narrowly ahead → best).
+- **Haskell, no-tree form:** towerchain (loses → tie); unchanged code.
+
+Six went against it:
+
+- **Rust, tree form:** the corpus at both sizes (tie → loses, −3…−5 %). In
+  the A/B both gained about equally from the shared evaluation pass; in
+  this batch `ast-arena` comes out ahead.
+- **C++, tree form:** powchain (best → tie) and nestchain (best → narrowly
+  ahead). `ast-arena`, which shares the new evaluation pass, closed
+  the gap.
+- **Rust, family:** sumchain (best → narrowly ahead): the rivals got their
+  candidate slices.
+- **Python, no-tree form:** towerchain (best → narrowly ahead, +6 % →
+  +4…+6 %); unchanged code.
+
+One shift changed no label but is large: Rust `direct-reverse` went from
+3–7 % to 10–13 % behind `direct-rd` on the corpus with neither source file
+changed. The cause is not known.

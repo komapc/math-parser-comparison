@@ -47,21 +47,21 @@ Reproduce locally with `python3 python/bench.py`.
 
 | strategy | n=10 | n=100 | n=1000 | n=10000 |
 |---|--:|--:|--:|--:|
-| ast-recursive-descent | 2 410 | 2 353 | 2 307 | 2 878 |
-| ast-shunting-yard | 2 214 | 2 241 | 2 392 | 2 834 |
-| ast-pratt | 2 319 | 2 296 | 2 257 | 2 782 |
-| ast-arena | 2 672 | 2 590 | 2 656 | 3 020 |
-| multipass | 3 636 | 3 731 | 4 306 | 5 480 |
-| multipass-arena | 3 757 | 3 896 | 4 643 | 5 526 |
-| direct-mp | 3 466 | 3 581 | 4 139 | 4 898 |
-| multipass-bfs | 4 215 | 4 426 | 5 720 | 7 584 |
-| multipass-reverse | 3 396 | 3 332 | 3 408 | 3 866 |
-| multipass-reverse-fold | 2 086 | 2 090 | 2 256 | 2 732 |
-| direct-recursive-descent | 2 236 | 2 161 | 2 116 | 2 158 |
-| direct-shunting-yard | 2 039 | 2 076 | 2 222 | 2 281 |
-| direct-reverse | **1 905** | **1 916** | **2 059** | **2 117** |
-| bytecode-vm | 2 124 | 2 166 | 2 313 | 2 511 |
-| *direct-scannerless* (control) | *1 789* | *1 686* | *1 690* | *1 698* |
+| ast-recursive-descent | 2 382 | 2 318 | 2 302 | 2 876 |
+| ast-shunting-yard | 2 193 | 2 225 | 2 389 | 2 846 |
+| ast-pratt | 2 284 | 2 273 | 2 243 | 2 794 |
+| ast-arena | 2 655 | 2 563 | 2 653 | 3 026 |
+| multipass | 3 238 | 3 257 | 3 802 | 5 025 |
+| multipass-arena | 3 364 | 3 397 | 4 401 | 5 593 |
+| direct-mp | 3 058 | 3 097 | 3 722 | 4 547 |
+| multipass-bfs | 3 808 | 3 957 | 5 520 | 7 502 |
+| multipass-reverse | 3 364 | 3 295 | 3 402 | 3 820 |
+| multipass-reverse-fold | 2 078 | 2 081 | 2 259 | 2 791 |
+| direct-recursive-descent | 2 223 | 2 132 | 2 102 | 2 147 |
+| direct-shunting-yard | 2 022 | 2 050 | 2 206 | 2 270 |
+| direct-reverse | **1 899** | **1 891** | **2 046** | **2 115** |
+| bytecode-vm | 2 112 | 2 157 | 2 309 | 2 506 |
+| *direct-scannerless* (control) | *1 809* | *1 704* | *1 687* | *1 694* |
 
 `multipass-reverse` is the only buffered multipass variant that stays flat as n
 grows (the others recurse and rescan per split). Its fused form
@@ -74,13 +74,15 @@ n=1000; a second pass aimed only at the fold switched it from
 `ArenaBuilder` to `TupleBuilder` (+5…+9 %) and skipped a Python call per
 barrier when there is no segment to fold (+1…+3 %). It is now the fastest
 tree builder at n=10 and 100 (5–7 % ahead of `ast-shunting-yard`) and
-level with `ast-pratt` at n=1000 and 10000 (−0.3…+2.5 %). `direct-reverse`
+level with `ast-pratt` at n=1000 and 10000 (−0.9…+2.0 %). `direct-reverse`
 is the fastest strategy at every size: +11…+15 % over `direct-rd` at n=10
 and 100, +1…+3 % at n=1000 and 10000, and 6–8 % over `direct-sy`. Median of
-three CI runs on one CPU model, AMD EPYC 9V74 (43227113612 / 43227138258 /
-43231342538, 2026-11-12).
+three CI runs on one CPU model, AMD EPYC 9V74 (51084335687 / 51084354463 /
+51085916658, 2026-12-22). The top-down family gained 9–23 % on the corpus in
+2026-12, when its recursion started passing candidate slices down as the C++
+and Haskell versions do.
 `direct-scannerless` (recursive descent with the lexer fused in — no `Token`
-objects at all) is included as a control, not ranked: ~20–22 % less time than
+objects at all) is included as a control, not ranked: ~19–21 % less time than
 `direct-rd`, and that gap is what the shared token list costs here (a
 generator-based token stream was measured too and is a wash, 0.93–1.05×).
 Correctness: a capped subset (500 per size) of the shared corpus agrees
@@ -91,7 +93,7 @@ across all 15 strategies — see `bench.py`'s `correctness()`.
 - **The arena trick disappears.** In C++ a flat node vector beats per-node
   allocation ~2×. In Python every node is a boxed object regardless, so
   `ast-arena` is no faster — in fact slightly *slower* than the pointer-AST builders
-  (2 656 vs 2 257–2 392 @ n=1000) — the win was about memory *layout*, which Python
+  (2 653 vs 2 243–2 389 @ n=1000) — the win was about memory *layout*, which Python
   doesn't expose. That is why the fused fold builds tuples here, unlike in
   the other three languages.
 - **"No allocation" still leads, but by less than it looks.** The `direct-*`
@@ -99,7 +101,7 @@ across all 15 strategies — see `bench.py`'s `correctness()`.
   the best tree builder at n=1000, and `bytecode-vm` sits level with it —
   when every operation is already boxed, skipping the tree saves some, not
   most. What clearly loses is the **top-down multipass family**
-  (~1.8–2.5×): the repeated split-scans are real extra work no runtime
+  (~1.7–2.5× the fastest tree builder at n=1000): the repeated split-scans are real extra work no runtime
   hides. Bottom-up `multipass-reverse` (~1.5×) escapes most of that by
   never scanning for a split.
 
