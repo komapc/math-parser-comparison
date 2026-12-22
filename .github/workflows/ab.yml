@@ -1,14 +1,13 @@
-# TEMPORARY (tuning A/B; removed before merge): builds three commits in one
-# job and runs their benches interleaved, in all six orders.
-#   v1 = tokens read in place (RD, Pratt, arena); v2 = v1 + no slot (direct-rd, arena)
+# TEMPORARY (tuning A/B; removed before merge): builds two commits in one
+# job and runs their benches interleaved, alternating the order.
+#   v1 = the version proposed for merging
 name: ab
 on:
   pull_request:
 permissions:
   contents: read
 env:
-  V1: 82ac8ede92cd3947bdb6b54b3e19ed0f890e8419
-  V2: 441d4205eb175436d20fef7c20a9d0e96a451ea5
+  V1: 12ff3d8957c4f7108ac2eea166fdfe50343aeddc
 defaults:
   run:
     shell: bash
@@ -30,19 +29,18 @@ jobs:
           sudo apt-get update -qq && sudo apt-get install -y -qq g++-14 >/dev/null
           git worktree add ../base 7d7d25c
           git worktree add ../v1 $V1
-          git worktree add ../v2 $V2
-          for d in base v1 v2; do
+          for d in base v1; do
             mkdir -p ../$d/bench/corpus; cp bench/corpus/* ../$d/bench/corpus/
             cmake -S ../$d/cpp -B ../$d/build -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=g++-14 >/dev/null
             cmake --build ../$d/build -j >/dev/null
           done
-      - name: test v1 and v2 (spec suite and fuzz)
+      - name: test v1 (spec suite and fuzz)
         if: matrix.rep == 1
-        run: for d in v1 v2; do ctest --test-dir ../$d/build --output-on-failure; done
+        run: ctest --test-dir ../v1/build --output-on-failure
       - name: run
         run: |
           grep -m1 "model name" /proc/cpuinfo
-          for o in "base v1 v2" "v2 v1 base" "v1 v2 base" "base v2 v1" "v2 base v1" "v1 base v2"; do
+          for o in "base v1" "v1 base" "base v1" "v1 base" "base v1" "v1 base"; do
             for d in $o; do
               echo "### $d corpus";      (cd ../$d && ./build/corpus_bench)
               echo "### $d adversarial"; (cd ../$d && ./build/adversarial_bench)
