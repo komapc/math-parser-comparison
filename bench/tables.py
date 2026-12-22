@@ -211,19 +211,21 @@ def cellstr(rival, lo, hi, plo=None, phi=None):
 
 # How many of the --prior batches (given newest first) each scoreboard
 # column may pool with: a column pools only with batches whose code on both
-# sides of the comparison is unchanged. Batches: a7f2a16 (2026-11-12),
-# 7b83ad4 (2026-11-10), d2474e2 (2026-11-10), 921ec7f (2026-09-26).
-# - 2026-11 fold pass (bench/TUNING.md): every Python column changed -> 0.
+# sides of the comparison is unchanged. Batches: fold-only pass (2026-11-12),
+# a7f2a16 (2026-11-12), 7b83ad4 (2026-11-10), d2474e2 (2026-11-10),
+# 921ec7f (2026-09-26).
+# - 2026-12 (7d7d25c): the C++ fold (tree + direct) and arena evaluation in
+#   C++ and Rust changed -> every C++ column, Rust tree and family: 0. The
+#   Rust and Python top-down parsers changed -> their family columns: 0.
+# - 2026-11 fold pass: every Python column changed -> tree/direct pool with
+#   that batch only.
 # - 2026-11 same-rules tuning, 7b83ad4 -> a7f2a16: the Rust and Haskell
-#   classics changed -> their tree/direct columns pool with a7f2a16 only.
-# - Rust's top-down family (multipass.rs, incl. direct-mp) lost per-eval
-#   allocations up to 7b83ad4 -> the Rust family column pools with two.
-# - C++ multipass/-arena/-bfs changed after 921ec7f -> C++ family pools
-#   with three. C++ tree/direct and the Haskell family are unchanged.
-POOL_DEPTH = {("tree", "cpp"): 4, ("direct", "cpp"): 4, ("family", "cpp"): 3,
-              ("tree", "rust"): 1, ("direct", "rust"): 1, ("family", "rust"): 2,
-              ("tree", "python"): 0, ("direct", "python"): 0, ("family", "python"): 0,
-              ("tree", "haskell"): 1, ("direct", "haskell"): 1, ("family", "haskell"): 4}
+#   classics changed -> Rust direct, Haskell tree/direct pool with two.
+# - The Haskell family is unchanged throughout.
+POOL_DEPTH = {("tree", "cpp"): 0, ("direct", "cpp"): 0, ("family", "cpp"): 0,
+              ("tree", "rust"): 0, ("direct", "rust"): 2, ("family", "rust"): 0,
+              ("tree", "python"): 1, ("direct", "python"): 1, ("family", "python"): 0,
+              ("tree", "haskell"): 2, ("direct", "haskell"): 2, ("family", "haskell"): 5}
 
 
 def scoreboard(D, rule="median", priors=()):
