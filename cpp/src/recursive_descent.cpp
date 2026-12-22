@@ -37,7 +37,8 @@ private:
     Token cur_;
 
     const Token& peek() const { return cur_; }
-    void advance() { cur_ = lx_.next(); }  // read cur_ first; no token copy
+    Token take() { const Token t = cur_; cur_ = lx_.next(); return t; }
+    TokenType advance() { return take().type; }
     bool check(TokenType t) const { return peek().type == t; }
 
     void expect(TokenType t) {
@@ -45,14 +46,13 @@ private:
             throw std::runtime_error("unexpected token at position " +
                                      std::to_string(peek().pos));
         }
-        advance();
+        take();
     }
 
     ExprPtr parseExpr() {
         ExprPtr left = parseTerm();
         while (check(TokenType::Plus) || check(TokenType::Minus)) {
-            const TokenType op = cur_.type;
-            advance();
+            TokenType op = advance();
             left = binary(op, std::move(left), parseTerm());
         }
         return left;
@@ -61,8 +61,7 @@ private:
     ExprPtr parseTerm() {
         ExprPtr left = parseUnary();
         while (check(TokenType::Star) || check(TokenType::Slash)) {
-            const TokenType op = cur_.type;
-            advance();
+            TokenType op = advance();
             left = binary(op, std::move(left), parseUnary());
         }
         return left;
@@ -70,8 +69,7 @@ private:
 
     ExprPtr parseUnary() {
         if (check(TokenType::Plus) || check(TokenType::Minus)) {
-            const TokenType op = cur_.type;
-            advance();
+            TokenType op = advance();
             return unary(op, parseUnary());
         }
         return parsePower();
@@ -89,14 +87,10 @@ private:
 
     ExprPtr parsePrimary() {
         if (check(TokenType::Number)) {
-            const double v = cur_.value;
-            advance();
-            return number(v);
+            return number(take().value);
         }
         if (check(TokenType::Ident)) {
-            const int idx = static_cast<int>(cur_.value);
-            advance();
-            return variable(idx);
+            return variable(static_cast<int>(take().value));
         }
         if (check(TokenType::LParen)) {
             advance();

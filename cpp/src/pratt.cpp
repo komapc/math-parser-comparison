@@ -52,27 +52,19 @@ private:
     Token cur_;
 
     const Token& peek() const { return cur_; }
-    void advance() { cur_ = lx_.next(); }  // read cur_ first; no token copy
+    Token advance() { const Token t = cur_; cur_ = lx_.next(); return t; }
 
     ExprPtr nud() {
-        const TokenType type = cur_.type;
-        switch (type) {
-            case TokenType::Number: {
-                const double v = cur_.value;
-                advance();
-                return number(v);
-            }
-            case TokenType::Ident: {
-                const int idx = static_cast<int>(cur_.value);
-                advance();
-                return variable(idx);
-            }
+        Token t = advance();
+        switch (t.type) {
+            case TokenType::Number:
+                return number(t.value);
+            case TokenType::Ident:
+                return variable(static_cast<int>(t.value));
             case TokenType::Plus:
             case TokenType::Minus:
-                advance();
-                return unary(type, parseExpr(kPrefixBp));
+                return unary(t.type, parseExpr(kPrefixBp));
             case TokenType::LParen: {
-                advance();
                 ExprPtr e = parseExpr(0);
                 if (peek().type != TokenType::RParen) {
                     throw std::runtime_error("expected ')' at position " +
@@ -84,7 +76,7 @@ private:
             default:
                 throw std::runtime_error(
                     "expected number, '(' or unary operator at position " +
-                    std::to_string(peek().pos));
+                    std::to_string(t.pos));
         }
     }
 

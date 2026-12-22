@@ -3,7 +3,6 @@
 #include "parser/lexer.hpp"
 
 #include <cmath>
-#include <cstdint>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -22,6 +21,7 @@ public:
     // parses (see ArenaAst::reparse).
     Builder(std::string_view src, std::vector<ArenaAst::Node>& nodes)
         : lx_(src), nodes_(nodes) {
+        cur_ = lx_.next();
         nodes_.clear();
         // A node per token at most; ~one token per two source bytes on the
         // spaced corpora (a dense input may grow the buffer once, after
@@ -30,85 +30,86 @@ public:
     }
 
     int build() {
-        const R r = expr(lx_.next());
-        if (r.next != TokenType::End) {
+        const int root = expr();
+        if (!check(TokenType::End)) {
             throw std::runtime_error("unexpected token at position " +
-                                     std::to_string(r.pos));
+                                     std::to_string(peek().pos));
         }
-        return r.v;
+        return root;
     }
 
 private:
-    // Streaming lexer, no token array and no lookahead slot: each rule takes
-    // its first token by value and returns its result together with the kind
-    // and position of the token that follows, so both travel in registers.
-    // That token is never an operand in valid input, so its value is not kept.
+    // Streaming lexer + one token of lookahead; no token array.
     Lexer lx_;
+    Token cur_;
     std::vector<ArenaAst::Node>& nodes_;
+
+    const Token& peek() const { return cur_; }
+    Token take() { const Token t = cur_; cur_ = lx_.next(); return t; }
+    bool check(TokenType t) const { return peek().type == t; }
 
     int emit(ArenaAst::Node n) {
         nodes_.push_back(n);
         return static_cast<int>(nodes_.size()) - 1;
     }
 
-    struct R {
-        int           v;
-        TokenType     next;
-        std::uint32_t pos;
-    };
-
-    R after(int v) {
-        const Token n = lx_.next();
-        return {v, n.type, n.pos};
-    }
-
-    R expr(Token t) {
-        R l = term(t);
-        while (l.next == TokenType::Plus || l.next == TokenType::Minus) {
-            const TokenType op = l.next;
-            const R r = term(lx_.next());
-            l = {emit({op == TokenType::Plus ? ArenaAst::K::Add : ArenaAst::K::Sub, l.v, r.v, 0, 0.0}), r.next, r.pos};
+    int expr() {
+        int l = term();
+        while (check(TokenType::Plus) || check(TokenType::Minus)) {
+            const TokenType op = take().type;
+            const int r = term();
+            l = emit({op == TokenType::Plus ? ArenaAst::K::Add : ArenaAst::K::Sub, l, r, 0, 0.0});
         }
         return l;
     }
-    R term(Token t) {
-        R l = unaryRule(t);
-        while (l.next == TokenType::Star || l.next == TokenType::Slash) {
-            const TokenType op = l.next;
-            const R r = unaryRule(lx_.next());
-            l = {emit({op == TokenType::Star ? ArenaAst::K::Mul : ArenaAst::K::Div, l.v, r.v, 0, 0.0}), r.next, r.pos};
+    int term() {
+        int l = unaryRule();
+        while (check(TokenType::Star) || check(TokenType::Slash)) {
+            const TokenType op = take().type;
+            const int r = unaryRule();
+            l = emit({op == TokenType::Star ? ArenaAst::K::Mul : ArenaAst::K::Div, l, r, 0, 0.0});
         }
         return l;
     }
-    R unaryRule(Token t) {
-        if (t.type == TokenType::Plus || t.type == TokenType::Minus) {
-            const R r = unaryRule(lx_.next());
-            return {emit({t.type == TokenType::Plus ? ArenaAst::K::Pos : ArenaAst::K::Neg,
-                          r.v, -1, 0, 0.0}), r.next, r.pos};
+    int unaryRule() {
+        if (check(TokenType::Plus) || check(TokenType::Minus)) {
+            const TokenType op = take().type;
+            const int operand = unaryRule();
+            // materialise Pos like every other strategy, so all builders
+            // produce structurally identical trees
+            return emit({op == TokenType::Plus ? ArenaAst::K::Pos : ArenaAst::K::Neg,
+                         operand, -1, 0, 0.0});
         }
-        return power(t);
+        return power();
     }
-    R power(Token t) {
-        const R base = primary(t);
-        if (base.next == TokenType::Caret) {
-            const R e = unaryRule(lx_.next());
-            return {emit({ArenaAst::K::Pow, base.v, e.v, 0, 0.0}), e.next, e.pos};
+    int power() {
+        const int base = primary();
+        if (check(TokenType::Caret)) {
+            take();
+            const int exp = unaryRule();
+            return emit({ArenaAst::K::Pow, base, exp, 0, 0.0});
         }
         return base;
     }
-    R primary(Token t) {
-        if (t.type == TokenType::Number) return after(emit({ArenaAst::K::Num, -1, -1, 0, t.value}));
-        if (t.type == TokenType::Ident) return after(emit({ArenaAst::K::Var, -1, -1, static_cast<int>(t.value), 0.0}));
-        if (t.type == TokenType::LParen) {
-            const R e = expr(lx_.next());
-            if (e.next != TokenType::RParen) {
+    int primary() {
+        if (check(TokenType::Number)) {
+            return emit({ArenaAst::K::Num, -1, -1, 0, take().value});
+        }
+        if (check(TokenType::Ident)) {
+            return emit({ArenaAst::K::Var, -1, -1, static_cast<int>(take().value), 0.0});
+        }
+        if (check(TokenType::LParen)) {
+            take();
+            const int e = expr();
+            if (!check(TokenType::RParen)) {
                 throw std::runtime_error("expected ')' at position " +
-                                         std::to_string(e.pos));
+                                         std::to_string(peek().pos));
             }
-            return after(e.v);
+            take();
+            return e;
         }
         throw std::runtime_error("expected number, variable or '(' at position " +
-                                 std::to_string(t.pos));
+                                 std::to_string(peek().pos));
     }
 };
 
