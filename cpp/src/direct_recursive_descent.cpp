@@ -2,6 +2,7 @@
 #include "parser/lexer.hpp"
 
 #include <cmath>
+#include <cstdint>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -20,86 +21,80 @@ public:
 
     double eval(std::string_view src, const double* vars = nullptr) override {
         lx_ = Lexer(src);
-        cur_ = lx_.next();
         vars_ = vars;
-        const double v = expr();
-        if (!check(TokenType::End)) {
+        const R r = expr(lx_.next());
+        if (r.next != TokenType::End) {
             throw std::runtime_error("unexpected token at position " +
-                                     std::to_string(peek().pos));
+                                     std::to_string(r.pos));
         }
-        return v;
+        return r.v;
     }
 
 private:
-    // Streaming lexer + one token of lookahead; no token array.
+    // Streaming lexer, no token array and no lookahead slot: each rule takes
+    // its first token by value and returns its result together with the kind
+    // and position of the token that follows, so both travel in registers.
+    // That token is never an operand in valid input, so its value is not kept.
     Lexer         lx_;
-    Token         cur_;
     const double* vars_ = nullptr;
 
-    const Token& peek() const { return cur_; }
-    void advance() { cur_ = lx_.next(); }  // read cur_ first; no token copy
-    bool check(TokenType t) const { return peek().type == t; }
+    struct R {
+        double        v;
+        TokenType     next;
+        std::uint32_t pos;
+    };
 
-    double expr() {
-        double l = term();
-        while (check(TokenType::Plus) || check(TokenType::Minus)) {
-            const TokenType op = cur_.type;
-            advance();
-            const double r = term();
-            l = (op == TokenType::Plus) ? l + r : l - r;
+    R after(double v) {
+        const Token n = lx_.next();
+        return {v, n.type, n.pos};
+    }
+
+    R expr(Token t) {
+        R l = term(t);
+        while (l.next == TokenType::Plus || l.next == TokenType::Minus) {
+            const TokenType op = l.next;
+            const R r = term(lx_.next());
+            l = {op == TokenType::Plus ? l.v + r.v : l.v - r.v, r.next, r.pos};
         }
         return l;
     }
-    double term() {
-        double l = unaryRule();
-        while (check(TokenType::Star) || check(TokenType::Slash)) {
-            const TokenType op = cur_.type;
-            advance();
-            const double r = unaryRule();
-            l = (op == TokenType::Star) ? l * r : l / r;
+    R term(Token t) {
+        R l = unaryRule(t);
+        while (l.next == TokenType::Star || l.next == TokenType::Slash) {
+            const TokenType op = l.next;
+            const R r = unaryRule(lx_.next());
+            l = {op == TokenType::Star ? l.v * r.v : l.v / r.v, r.next, r.pos};
         }
         return l;
     }
-    double unaryRule() {
-        if (check(TokenType::Plus) || check(TokenType::Minus)) {
-            const TokenType op = cur_.type;
-            advance();
-            const double v = unaryRule();
-            return (op == TokenType::Minus) ? -v : v;
+    R unaryRule(Token t) {
+        if (t.type == TokenType::Plus || t.type == TokenType::Minus) {
+            const R r = unaryRule(lx_.next());
+            return {t.type == TokenType::Minus ? -r.v : r.v, r.next, r.pos};
         }
-        return power();
+        return power(t);
     }
-    double power() {
-        const double base = primary();
-        if (check(TokenType::Caret)) {
-            advance();
-            return std::pow(base, unaryRule());
+    R power(Token t) {
+        const R base = primary(t);
+        if (base.next == TokenType::Caret) {
+            const R e = unaryRule(lx_.next());
+            return {std::pow(base.v, e.v), e.next, e.pos};
         }
         return base;
     }
-    double primary() {
-        if (check(TokenType::Number)) {
-            const double v = cur_.value;
-            advance();
-            return v;
-        }
-        if (check(TokenType::Ident)) {
-            const int idx = static_cast<int>(cur_.value);
-            advance();
-            return vars_ ? vars_[idx] : 0.0;
-        }
-        if (check(TokenType::LParen)) {
-            advance();
-            const double v = expr();
-            if (!check(TokenType::RParen)) {
+    R primary(Token t) {
+        if (t.type == TokenType::Number) return after(t.value);
+        if (t.type == TokenType::Ident) return after(vars_ ? vars_[static_cast<int>(t.value)] : 0.0);
+        if (t.type == TokenType::LParen) {
+            const R e = expr(lx_.next());
+            if (e.next != TokenType::RParen) {
                 throw std::runtime_error("expected ')' at position " +
-                                         std::to_string(peek().pos));
+                                         std::to_string(e.pos));
             }
-            advance();
-            return v;
+            return after(e.v);
         }
         throw std::runtime_error("expected number or '(' at position " +
-                                 std::to_string(peek().pos));
+                                 std::to_string(t.pos));
     }
 };
 
