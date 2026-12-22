@@ -10,12 +10,17 @@ precedence level, no split search — is a competitive way to evaluate
 - **It is correct.** It agrees with the other fourteen strategies, value or
   rejection, on every spec case and on 6 000 fuzzed inputs per run, in all
   four languages.
-- **Against its own top-down family it is ahead on every tested input** — all
+- **Against its own top-down family the fused form is ahead on every tested input** — all
   24 cells of the family scoreboard below (6 inputs × 4 languages) are
   *best*. It needs no worst-case machinery: its worst case *is* its average
   case. On the family's own C++ worst-case shape the top-down variants trail
   the fused form by 1.9–4.7× (and the buffered version of it, itself
-  1.3–1.4× slower than the fused form, by 1.4–3.5×).
+  1.2–1.4× slower than the fused form there, by 1.4–3.5×). The buffered
+  version is not ahead everywhere: it loses Rust nestchain and C++ and
+  Python sumchain. The Rust and Python columns compare against the family as
+  ported; with a pending rival optimisation the no-tree `direct-mp` overtakes
+  the fused form on Rust sumchain, while like for like (tree against tree,
+  no-tree against no-tree) bottom-up stays ahead ([details](../FINDINGS.md#result-2--vs-its-family-the-fused-form-is-ahead-on-every-tested-input)).
 - **Against the classic parsers it is a peer in C++, Rust and Python** —
   not a winner — **and behind in Haskell.** These numbers are after a
   [same-rules tuning pass](../bench/TUNING.md) that offered every

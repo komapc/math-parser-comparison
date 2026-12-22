@@ -67,7 +67,14 @@ def nearly(a, b):
         return True
     if math.isinf(a) or math.isinf(b):  # else inf - x <= tol*inf passes
         return False
-    return abs(a - b) <= 1e-9 * max(1.0, abs(a), abs(b))
+    # no absolute floor: with one, a wrong 0 passed for any |value| < 1e-9
+    return abs(a - b) <= 1e-9 * max(abs(a), abs(b))
+
+
+def same(a, b):
+    """Strategy against strategy: the same tree over the same leaves performs
+    the same operations, so the results must be equal, not merely close."""
+    return a == b or (math.isnan(a) and math.isnan(b))
 
 
 def main():
@@ -92,6 +99,18 @@ def main():
                 failures += 1
             except Exception:  # noqa: BLE001
                 pass  # expected
+        # the bottom-up pair must name an unclosed '(' as such
+        if ev.name in ("multipass-reverse", "multipass-reverse-fold"):
+            for expr in ("((a", "a + (b"):
+                checks += 1
+                try:
+                    ev.eval(expr, VARS)
+                    msg = "no error"
+                except ValueError as e:
+                    msg = str(e)
+                if msg != "missing ')'":
+                    print(f"FAIL [{ev.name:<26}] {expr!r} gave {msg!r}, expected \"missing ')'\"")
+                    failures += 1
 
     print(f"\n{checks} checks across {len(evs)} evaluators, {failures} failure(s)")
     return 1 if failures else 0

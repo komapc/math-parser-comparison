@@ -92,7 +92,7 @@ std::filesystem::path findBenchDir() {
 // Loads bench/fuzz/{well_formed,mutated}.txt — the corpus every other
 // language's fuzz test also reads (bench/gen_fuzz.py), on top of (not
 // instead of) this file's own C++-specific generator above. Generates the
-// files via `python3 bench/gen_fuzz.py` if missing; if that also fails
+// files via `python3 bench/gen_fuzz.py` if missing or stale; if that also fails
 // (e.g. no python3 in this environment), prints a note and skips the extra
 // check rather than failing the whole suite over missing tooling.
 std::pair<std::vector<std::string>, std::vector<std::string>> loadSharedFuzz() {
@@ -105,9 +105,13 @@ std::pair<std::vector<std::string>, std::vector<std::string>> loadSharedFuzz() {
     }
     const fs::path wf = bench / "fuzz" / "well_formed.txt";
     const fs::path mu = bench / "fuzz" / "mutated.txt";
-    if (!fs::exists(wf) || !fs::exists(mu)) {
-        const std::string cmd = "python3 " + (bench / "gen_fuzz.py").string();
-        std::println("shared fuzz corpus missing; generating via `{}`", cmd);
+    const fs::path gen = bench / "gen_fuzz.py";
+    const auto stale = [&](const fs::path& p) {
+        return !fs::exists(p) || fs::last_write_time(p) < fs::last_write_time(gen);
+    };
+    if (stale(wf) || stale(mu)) {
+        const std::string cmd = "python3 " + gen.string();
+        std::println("shared fuzz corpus missing or older than its generator; generating via `{}`", cmd);
         if (std::system(cmd.c_str()) != 0 || !fs::exists(wf) || !fs::exists(mu)) {
             std::println("note: could not generate shared fuzz corpus (python3 unavailable?); "
                          "skipping shared-corpus fuzz check");
@@ -134,7 +138,7 @@ int main() {
         for (std::size_t k = 1; k < evs.size(); ++k) {
             double v = 0;
             const bool threw = tryEval(*evs[k], e, v);
-            if (threw != baseThrew || (!threw && !mp::test::nearly(v, base))) {
+            if (threw != baseThrew || (!threw && !mp::test::same(v, base))) {
                 ++mismatches;
                 std::println("MISMATCH [{}] on \"{}\": base={:g}(threw={}) got={:g}(threw={})",
                              evs[k]->name(), e, base, baseThrew, v, threw);

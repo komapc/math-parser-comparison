@@ -26,9 +26,10 @@
 -- Full pre/post-fix expectations: docs/multipass-reverse.md.
 module Main (main) where
 
-import Control.Monad (forM, forM_)
+import Control.Monad (forM, forM_, when)
 import Data.List (transpose)
 import Data.Time.Clock (getCurrentTime, diffUTCTime)
+import System.Exit (exitFailure)
 import Text.Printf (printf)
 
 import MathParser.Strategies
@@ -77,7 +78,8 @@ timeNs ev expr salt = do
   t1 <- v `seq` getCurrentTime
   pure (realToFrac (diffUTCTime t1 t0) * 1e9)
 
-runShape :: String -> (Int -> String) -> (Int -> Int) -> IO ()
+-- Returns True iff a strategy disagreed; main then exits nonzero, so CI fails.
+runShape :: String -> (Int -> String) -> (Int -> Int) -> IO Bool
 runShape title gen leaves = do
   printf "-- %s --\n" title
   printf "%-26s%12s%12s%12s   (ns/leaf; flat = linear, ~4x/col = quadratic)\n"
@@ -85,11 +87,11 @@ runShape title gen leaves = do
          ("m=" ++ show (sizes !! 2))
   let exprs = map gen sizes
       ref   = evRun (head allEvaluators) constEnv (last exprs)
-  forM_ allEvaluators $ \ev -> do
+  bads <- forM allEvaluators $ \ev -> do
     let got = evRun ev constEnv (last exprs)
-    if got /= ref
-      then printf "MISMATCH [%s]: %g != %g\n" (evName ev) got ref
-      else pure ()
+        bad = got /= ref
+    when bad $ printf "MISMATCH [%s]: %g != %g\n" (evName ev) got ref
+    pure bad
   -- Interleaved round-robin, best of `reps` per cell — see Bench.hs.
   cells <- forM exprs $ \expr -> do
     rounds <- forM [1 .. reps] $ \r ->
@@ -101,12 +103,16 @@ runShape title gen leaves = do
       printf "%12.0f" (ns / fromIntegral (leaves m))
     printf "\n"
   printf "\n"
+  pure (or bads)
 
 main :: IO ()
 main = do
   putStrLn "== Haskell: adversarial chains (structured inputs) ==\n"
-  runShape "powchain: b^e * b^e / ... (mixed precedence)" powChain (* 2)
-  runShape "towerchain: 1^1^...^1 * 1 * ... (flat-check attack)" towerChain (+ 1)
-  runShape "sumchain: 1 + 2 - 3 + ... (single precedence — control)" sumChain id
-  runShape "nestchain: (((...(1 + 1)...) + 1) (deep nesting — bottom-up's turn)"
-           nestChain (+ 1)
+  b1 <- runShape "powchain: b^e * b^e / ... (mixed precedence)" powChain (* 2)
+  b2 <- runShape "towerchain: 1^1^...^1 * 1 * ... (flat-check attack)" towerChain (+ 1)
+  b3 <- runShape "sumchain: 1 + 2 - 3 + ... (single precedence — control)" sumChain id
+  b4 <- runShape "nestchain: (((...(1 + 1)...) + 1) (deep nesting — bottom-up's turn)"
+                 nestChain (+ 1)
+  when (or [b1, b2, b3, b4]) $ do
+    putStrLn "FAIL: one or more evaluators disagreed on an adversarial input."
+    exitFailure

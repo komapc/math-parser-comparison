@@ -4,9 +4,10 @@
 module Main (main) where
 
 import Control.Exception (evaluate)
-import Control.Monad (forM_, forM)
+import Control.Monad (forM_, forM, when)
 import Data.List (foldl', transpose)
 import Data.Time.Clock (getCurrentTime, diffUTCTime)
+import System.Exit (exitFailure)
 import Text.Printf (printf)
 
 import MathParser.Strategies
@@ -27,10 +28,8 @@ constEnv = const 0   -- corpora are numeric; variables never appear
 
 same :: Double -> Double -> Bool
 same a b
-  | isNaN a && isNaN b = True
-  | a == b = True
-  | isInfinite a || isInfinite b = False
-  | otherwise = abs (a - b) <= 1e-6 * maximum [1, abs a, abs b]
+  | isNaN a = isNaN b
+  | otherwise = a == b   -- equal, not close: same tree, same operations
 
 main :: IO ()
 main = do
@@ -49,6 +48,7 @@ main = do
       pure $ length [ () | ev <- tail evs, not (same r0 (evRun ev constEnv expr)) ]
   printf "Correctness: %s\n\n"
          (if bad == (0 :: Int) then "all strategies agree" else show bad ++ " MISMATCHES")
+  when (bad /= 0) exitFailure   -- never publish timings of a wrong strategy
 
   printf "%-26s%12s%12s%12s%12s\n" "strategy" "n=10" "n=100" "n=1000" "n=10000"
   putStrLn (replicate (26 + 48) '-')

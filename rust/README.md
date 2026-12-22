@@ -1,13 +1,13 @@
 # Rust port
 
 The fourth language: all fifteen strategies, same grammar, same shared lexer,
-same 615-check spec suite and 6 000-expression differential fuzz, same corpora
+same 619-check spec suite and 6 000-expression differential fuzz, same corpora
 and adversarial shapes as the C++, Python and Haskell trees. Safe Rust
 throughout — no `unsafe` anywhere in the crate. No dependencies.
 
 ```sh
 cd rust
-cargo test --release                        # 615 spec checks + differential fuzz
+cargo test --release                        # 619 spec checks + differential fuzz
 cargo run --release --bin bench             # ns/leaf on ../bench/corpus (python3 ../bench/gen_corpus.py first)
 cargo run --release --bin bench -- ../bench/corpus direct-reverse ast-arena   # subset
 cargo run --release --bin adversarial       # powchain / towerchain / sumchain / nestchain
@@ -54,11 +54,11 @@ Same tiers to within a few percent (n=1000; runs 43227113612, 43227138258,
 43231342538, both languages from one commit, after the
 [same-rules tuning pass](../bench/TUNING.md), all three on one CPU model,
 AMD EPYC 9V74; rustc 1.98.1). Three differences worth naming. The fold's
-edge over `ast-arena` does not survive here: −1.4…+2.0 % over the four
+edge over `ast-arena` does not survive here: −1.4…+1.9 % over the four
 sizes (a tie), against +3…+5 % in C++. Rust's
 `direct-rd` builds through the level-aware builder forms the C++ one
 already wrote inline (added in the tuning pass, +7…+10 %), and it is now
-the fastest real strategy here, 5–6 % ahead of `direct-reverse` on the
+the fastest real strategy here, 5–7 % ahead of `direct-reverse` on the
 random corpus from n=100 up. And the top-down family that lost its AVX2
 candidate scan in the port is slower in Rust: 1.3–1.9× behind C++ at
 n=1000, pointer `multipass` closest, `direct-mp` furthest. On the
@@ -84,7 +84,7 @@ Two questions the C++ numbers left open:
    branch misses on the same laptop (`perf stat`, n=1000 corpus). But the
    fold's specific ~3–5 % edge over `ast-arena` does not reproduce —
    on the CI runner LLVM leaves the fold level with it on one CPU model
-   (−1.4…+2.0 %) and 4–5 % behind on another — so that sliver looks
+   (−1.4…+1.9 %) and 4–5 % behind on another — so that sliver looks
    compiler- and hardware-sensitive even though the tier ordering around
    it is real.
    The CI tables in the top-level README carry the neutral-runner numbers.
