@@ -1,0 +1,22 @@
+== Python: math-expression evaluator comparison ==
+
+Correctness: 1110/1110 expressions agree
+
+One-shot ns/leaf on shared corpora:
+strategy                          n=10       n=100      n=1000     n=10000
+--------------------------------------------------------------------------
+ast-recursive-descent           2183.8      2078.8      2029.9      2663.8
+ast-shunting-yard               1997.4      1998.5      2120.7      2530.9
+ast-pratt                       2084.8      2031.2      1993.4      2542.4
+ast-arena                       2516.9      2345.5      2410.0      2736.2
+multipass                       3214.2      2930.8      3290.1      4295.4
+multipass-arena                 3342.0      3065.5      3795.7      4634.8
+direct-mp                       2974.6      2785.1      3201.9      3853.1
+multipass-bfs                   4041.5      3514.3      4593.0      5998.1
+multipass-reverse               3311.8      3089.0      3129.0      3512.8
+multipass-reverse-fold          1885.6      1848.9      1984.7      2465.4
+direct-recursive-descent        2032.7      1913.1      1872.7      1930.1
+direct-shunting-yard            1842.8      1851.2      1984.4      2044.6
+direct-reverse                  1733.9      1705.8      1831.4      1889.3
+direct-scannerless              1478.3      1343.7      1331.7      1332.3
+bytecode-vm                     1904.8      1923.7      2048.0      2267.7

@@ -1,0 +1,19 @@
+== C++: shared-corpus benchmark ==
+
+strategy                          n=10       n=100      n=1000     n=10000
+--------------------------------------------------------------------------
+ast-recursive-descent             99.4       104.9       112.5       114.0
+ast-shunting-yard                100.8       108.0       114.2       115.6
+ast-pratt                         98.6       105.7       112.3       114.6
+ast-arena                         55.3        56.7        56.6        57.1
+multipass                        152.7       163.6       178.3       199.5
+multipass-arena                  102.1       108.3       114.1       117.4
+direct-mp                         95.4        92.9        93.8        95.9
+multipass-bfs                    120.0       115.6       116.5       122.5
+multipass-reverse                 82.1        82.3        83.4        84.7
+multipass-reverse-fold            53.0        54.3        54.0        54.6
+direct-recursive-descent          43.1        44.0        44.2        43.7
+direct-shunting-yard              44.3        45.4        45.6        45.6
+direct-reverse                    38.6        40.0        40.4        40.3
+direct-scannerless                34.2        34.9        34.7        35.2
+bytecode-vm                       53.1        55.5        56.4        56.4

@@ -1,0 +1,21 @@
+== Haskell: math-expression evaluator comparison ==
+
+Correctness: all strategies agree
+
+strategy                          n=10       n=100      n=1000     n=10000
+--------------------------------------------------------------------------
+ast-recursive-descent            564.1       521.3       610.9       464.3
+ast-shunting-yard                645.4       619.5       739.9       727.7
+ast-pratt                        571.9       541.1       634.6       486.0
+ast-arena                        592.6       572.6       677.7       573.0
+multipass                        854.9       842.2      1029.7      1375.4
+multipass-arena                  951.0       921.3      1127.3      1489.8
+direct-mp                        907.8       886.9      1032.1      1302.7
+multipass-bfs                   1115.6      1105.1      1335.8      1930.8
+multipass-reverse                812.2       754.3       902.6      1028.5
+multipass-reverse-fold           587.1       543.2       631.0       501.1
+direct-recursive-descent         567.0       519.9       620.1       460.6
+direct-shunting-yard             655.1       614.3       752.0       704.7
+direct-reverse                   583.7       553.8       643.7       521.4
+direct-scannerless               507.4       477.3       561.1       510.5
+bytecode-vm                      663.2       637.3       739.7       727.3

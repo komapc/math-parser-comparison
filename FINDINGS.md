@@ -80,28 +80,27 @@ Median ns/leaf across the four sizes (n=10…10000), normalised to each
 language's fastest *real* strategy (the lexer-free control is excluded from
 the baseline, shown in italics against it instead) — the column shows
 *ranking*, not cross-language speed. Neutral 4-vCPU GitHub runner, median
-of three independent CI runs of one commit (51084335687 / 51084354463 / 51085916658,
-2026-12-22, `main` at 7d7d25c), all three on one CPU model (AMD EPYC 9V74,
+of three independent CI runs of one commit (51579469133 / 51579501025 / 51579512725,
+2026-12-24, `main` at 1ae7778), all three on one CPU model (AMD EPYC 9V74,
 read from each run's `env.txt`). EPYC 9V74 is the model this repo publishes;
-21 runs of the commit were dispatched and these are the first three, in
-dispatch order, that landed on it. The rest (five later 9V74, three EPYC
-7763, three 9V45, seven Xeons of four models) are not mixed in, but all are
-archived. Ratios do shift between models: on the three EPYC 7763 runs
-(51082657590 / 51084299338 / 51087425960) 9 of the 72 scoreboard cells read
-differently, and with all eight 9V74 runs 2 of 72 do; both lists, for and
-against the fold, are in the [one-pager](docs/one-pager.md).
+12 runs of the commit were dispatched and exactly these three landed on it.
+The other nine (three Xeon 8573C, two each of Xeon 6975P-C, EPYC 9V45 and
+EPYC 7763) are not mixed in, but all are archived. Ratios do shift between
+models: 12 to 18 of the 72 scoreboard labels read differently on each of the
+others, all listed [below](#other-cpu-models).
 Toolchains are pinned (GCC 14.2, rustc 1.98.1, GHC 9.6.7, cabal 3.10.3.0,
 the image's Python 3.12), and within each run the strategies are timed
 round-robin, so drift on the runner falls on all of them alike.
 **Trust the tiers, not the digits** (each `1.0` marks a cluster of
 near-ties, not a clear winner).
 
-**Labels across batches.** Six batches of three runs now exist on the
+**Labels across batches.** Seven batches of three runs now exist on the
 EPYC 9V74: 2026-09-26 (921ec7f: 36226353574 / 36226831278 / 36227295521),
 two on 2026-11-10 (d2474e2: 42791921436 / 42791964111 / 42793955904;
 7b83ad4: 42805297064 / 42806389267 / 42806442518), two on 2026-11-12
 (a7f2a16: 43186179671 / 43186221304 / 43201629859; the fold-only pass:
-43227113612 / 43227138258 / 43231342538) and this one. Between the first
+43227113612 / 43227138258 / 43231342538), 2026-12-22 (7d7d25c:
+51084335687 / 51084354463 / 51085916658) and this one. Between the first
 three only the top-down family and error and long-exponent paths changed,
 yet 8 of the 72 scoreboard labels moved between 2026-09-26 and 2026-11-10
 (the runner image and the kernel had changed in between) — three runs alone
@@ -109,46 +108,95 @@ do not pin a label down. So each column is labelled over this batch plus
 every earlier batch whose code on both sides of that comparison is
 unchanged, with the same thresholds (`bench/tables.py --prior`,
 `POOL_DEPTH`; command in [`bench/results/`](bench/results/README.md)); every
-number printed is still this batch's. The 2026-12 changes leave every C++
-column, the Rust tree and family columns and the Python family column with
-this batch alone; the other two Python columns pool over six runs, the Rust
-no-tree and the Haskell tree and no-tree columns over nine, and the Haskell
-family column over all eighteen. Two labels differ from what this batch alone
-gives, marked † in the [one-pager](docs/one-pager.md): Haskell no-tree
-powchain (*loses* → *tie*) and sumchain (*ahead, narrowly* → *tie*).
+number printed is still this batch's. The changes since 7d7d25c (C++
+`direct-rd`, the Haskell tree fold) leave the C++ no-tree column and the
+Haskell tree and family columns with this batch alone; the C++ and Rust tree
+and family columns and the Python family column pool over six runs, the other
+two Python columns over nine, and the Rust and Haskell no-tree columns over
+twelve. Six labels differ from what this batch alone gives, marked † in the
+[one-pager](docs/one-pager.md): Haskell no-tree powchain, towerchain and
+sumchain (*loses* → *tie*), Rust tree powchain and Python tree n=10000
+(*ahead, narrowly* → *tie*), and C++ tree nestchain (*best* → *ahead,
+narrowly*).
 
 | strategy | C++ ×fastest | Rust ×fastest | Python ×fastest | Haskell ×fastest |
 |---|--:|--:|--:|--:|
 | ast-recursive-descent | 2.9 | 2.5 | 1.2 | **1.0** |
 | ast-shunting-yard | 2.9 | 2.6 | 1.2 | 1.2 |
-| ast-pratt | 2.8 | 2.5 | 1.2 | **1.0** |
+| ast-pratt | 2.9 | 2.5 | 1.2 | **1.0** |
 | **ast-arena** | 1.5 | 1.4 | 1.3 | 1.1 |
-| multipass (pointer) | 4.3 | 3.7 | 1.8 | 1.7 |
+| multipass (pointer) | 4.4 | 3.7 | 1.8 | 1.7 |
 | multipass-arena | 2.7 | 2.6 | 2.0 | 1.9 |
 | direct-mp | 2.3 | 2.2 | 1.7 | 1.8 |
-| multipass-bfs (sparse RMQ) | 2.9 | 2.9 | 2.4 | 2.3 |
-| multipass-reverse | 2.1 | 2.0 | 1.7 | 1.6 |
-| **multipass-reverse-fold** | 1.4 | 1.5 | 1.1 | 1.2 |
+| multipass-bfs (sparse RMQ) | 3.0 | 2.9 | 2.4 | 2.2 |
+| multipass-reverse | 2.1 | 2.0 | 1.7 | 1.5 |
+| **multipass-reverse-fold** | 1.4 | 1.5 | 1.1 | **1.0** |
 | direct-recursive-descent | 1.1 | **1.0** | 1.1 | **1.0** |
-| direct-shunting-yard | 1.1 | 1.1 | 1.1 | 1.3 |
-| direct-reverse | **1.0** | 1.1 | **1.0** | 1.1 |
-| bytecode-vm | 1.4 | 1.4 | 1.1 | 1.3 |
+| direct-shunting-yard | 1.1 | 1.1 | 1.1 | 1.2 |
+| direct-reverse | **1.0** | 1.1 | **1.0** | **1.0** |
+| bytecode-vm | 1.4 | 1.4 | 1.1 | 1.2 |
 | *direct-scannerless* (lexer-free control) | *0.9* | *0.7* | *0.9* | *0.9* |
 
 Raw fastest, median ns/leaf: **C++ ≈ 36** (`direct-reverse`, with
-`direct-sy` ~13 % and `direct-rd` ~14 % slower), **Rust ≈ 42**
+`direct-rd` ~13 % and `direct-sy` ~15 % slower), **Rust ≈ 42**
 (`direct-rd`, with `direct-reverse` ~12 % and `direct-sy` ~14 % slower),
-**Haskell ≈ 484** (`direct-rd`, with `ast-recursive-descent` within 0.5 %,
-`ast-pratt` ~3 % and `direct-reverse` ~6 % behind), **Python ≈ 1 972**
-(`direct-reverse`, with `direct-sy` and `direct-rd` ~8 % and the
-tree-building fold 10 % behind) — C++ and Rust are ~12–13× faster than
-Haskell and ~47–54× faster than Python in absolute terms. The lexer-free
-control sits at 32 / 29 / 433 / 1 699 (C++ / Rust / Haskell / Python).
+**Haskell ≈ 541** (`direct-rd`, with `ast-pratt` and `ast-recursive-descent`
+within 0.5 %, and `multipass-reverse-fold` and `direct-reverse` 4–5 %
+behind), **Python ≈ 1 977** (`direct-reverse`, with `direct-sy` ~8 %,
+`direct-rd` ~9 % and the tree-building fold 10 % behind) — C++ and Rust are
+~13–15× faster than Haskell and ~47–55× faster than Python in absolute terms.
+The lexer-free control sits at 32 / 29 / 487 / 1 695 (C++ / Rust / Haskell /
+Python).
 Absolute numbers are not comparable across batches — they moved ~1.3×
 between two 9V74 batches of near-identical code, and within the 2026-09-26
 one — so only within-run ratios are compared. Haskell's run-to-run ratio
 spread fell 5–10× with the 64 MB nursery (`-A64m`) and round-robin timing
 (#13), and its tiers did not move.
+
+### Other CPU models
+
+The same commit on the other four models GitHub handed out, labelled by the
+same thresholds. "=" means the same label as published. Each model is
+labelled from its own runs alone, while the published labels pool earlier
+9V74 batches; in the † rows part of the difference is that pooling. Cells
+that agree on every model are left out. Ranges are against the fastest rival
+on that model.
+
+| cell | published | EPYC 7763 (2) | Xeon 8573C (3) | Xeon 6975P-C (2) | EPYC 9V45 (2) |
+|---|---|---|---|---|---|
+| C++ tree, n=1000 | best | = | ahead, narrowly (+3…+5 %) | ahead, narrowly (+4…+5 %) | tie (0…+1 %) |
+| C++ tree, n=10000 | ahead, narrowly | best (+7…+8 %) | = | = | = |
+| C++ tree, powchain | tie | ahead, narrowly (+3…+12 %) | best (+14…+19 %) | best (+7…+10 %) | best (+14 %) |
+| C++ tree, sumchain | best | ahead, narrowly (+5…+6 %) | = | ahead, narrowly (+4…+9 %) | ahead, narrowly (+3 %) |
+| C++ tree, nestchain | ahead, narrowly † | best (+14 %) | tie (-2…+3 %) | = | best (+21…+22 %) |
+| Rust tree, powchain | tie † | ahead, narrowly (+2 %) | = | loses (-2…-1 %) | ahead, narrowly (+2…+3 %) |
+| Rust tree, towerchain | best | = | ahead, narrowly (+2…+4 %) | ahead, narrowly (+5 %) | = |
+| Rust tree, sumchain | ahead, narrowly | = | best (+7…+8 %) | best (+6 %) | best (+13…+14 %) |
+| Python tree, n=10000 | tie † | ahead, narrowly (+1…+4 %) | ahead, narrowly (+2…+4 %) | ahead, narrowly (+2 %) | = |
+| Python tree, towerchain | tie | = | = | loses (-6…-4 %) | = |
+| Python tree, nestchain | tie | = | = | loses (-12…-7 %) | = |
+| Haskell tree, towerchain | tie | = | loses (-14…-6 %) | loses (-19…-8 %) | loses (-4 %) |
+| Haskell tree, sumchain | loses | tie (-3…+2 %) | = | = | tie (-5…+1 %) |
+| C++ no tree, towerchain | best | = | tie (0…+7 %) | = | = |
+| C++ no tree, sumchain | best | = | ahead, narrowly (+2…+12 %) | = | = |
+| C++ no tree, nestchain | best | = | tie (-1…+4 %) | = | = |
+| Rust no tree, powchain | ahead, narrowly | tie (-6…+3 %) | = | = | = |
+| Rust no tree, towerchain | best | = | ahead, narrowly (+5 %) | = | = |
+| Rust no tree, nestchain | best | = | ahead, narrowly (+3…+8 %) | = | = |
+| Python no tree, n=10000 | ahead, narrowly | = | = | = | tie (-3…+2 %) |
+| Python no tree, towerchain | ahead, narrowly | = | = | loses (-1 %) | best (+7…+9 %) |
+| Haskell no tree, n=1000 | loses | = | = | = | tie (-8…0 %) |
+| Haskell no tree, powchain | tie † | loses (-10…-6 %) | loses (-9…-6 %) | loses (-12…-8 %) | loses (-11…-8 %) |
+| Haskell no tree, towerchain | tie † | loses (-6…-5 %) | loses (-22…-7 %) | loses (-14…-10 %) | loses (-5…-2 %) |
+| Haskell no tree, sumchain | tie † | loses (-3 %) | loses (-8…-2 %) | ahead, narrowly (+1…+2 %) | loses (-4…-1 %) |
+| Rust family, sumchain | ahead, narrowly | best (+19…+28 %) | best (+15…+20 %) | best (+22…+23 %) | best (+12 %) |
+| Python family, powchain | best | = | = | = | ahead, narrowly (+2…+4 %) |
+| Python family, towerchain | best | = | = | = | ahead, narrowly (+1…+3 %) |
+| Python family, sumchain | best | = | = | = | ahead, narrowly (+1 %) |
+
+Runs: EPYC 7763 51579488946 / 51579508894; Xeon 8573C 51579472904 /
+51579476940 / 51579493097; Xeon 6975P-C 51579480938 / 51579504659; EPYC 9V45
+51579485048 / 51579496978.
 
 ### What survives the change of runtime
 
@@ -158,20 +206,20 @@ spread fell 5–10× with the 64 MB nursery (`-A64m`) and round-robin timing
    nodes. Rust reproduces the C++ tiers under a different compiler (LLVM), so
    the tiers are the memory model's, not GCC's. That now includes the
    top-down family: once the Rust port got the candidate slices the C++ one
-   had, it runs within 0.98–1.19× of C++ at n=1000, without the AVX2 scan.
+   had, it runs within 0.98–1.18× of C++ at n=1000, without the AVX2 scan.
    Where the two differ is the fused reducer: in C++ it is ahead of the best
-   classic in both tiers (+6…+9 % over `ast-arena`, `direct-reverse`
-   +11…+12 % over `direct-sy`), in Rust behind in both (−3…−5 % and
+   classic in both tiers (+3…+6 % over `ast-arena`, `direct-reverse`
+   +11…+13 % over `direct-rd`), in Rust behind in both (−3…−5 % and
    −10…−13 % against `direct-rd`). The C++ fold reads tokens where it uses
    them; the same change in Rust gained on the corpus but lost 8–18 % on the
    shapes and was not kept ([TUNING.md](bench/TUNING.md)).
 2. **Managed runtimes hide layout.** Boxed/GC'd nodes make contiguity
    invisible: `ast-arena` is *slower* than pointer-AST in Python and Haskell
-   (which is why the Python fold builds nested tuples, like the classics),
+   (which is why the fold builds the classics' pointer tree in both),
    and "no tree" shrinks from C++'s ~2.9× to a ~10–20 % edge in Python and
    to nothing in Haskell, where the tree-building `ast-pratt` and
-   `ast-recursive-descent` and the no-tree `direct-rd` are within ~3 % of
-   each other. That became visible once the Haskell
+   `ast-recursive-descent` and the no-tree `direct-rd` are level at the
+   median. That became visible once the Haskell
    registry helpers were marked `INLINE` (2026-09-25): before it, only the
    no-tree forms were specialised to their `Sym` instance and every tree
    builder paid a runtime dictionary call per node.
@@ -275,16 +323,17 @@ runs; the ratio's range is over the three runs):
 
 | | `direct-rd` | `direct-scannerless` | control ÷ `direct-rd` |
 |---|--:|--:|--:|
-| C++ | 42 | 32 | 0.76 (0.76–0.76) |
+| C++ | 41 | 32 | 0.78 (0.77–0.78) |
 | Rust | 42 | 29 | 0.69 (0.69–0.69) |
-| Python | 2 140 | 1 699 | 0.79 (0.79–0.79) |
-| Haskell | 484 | 433 | 0.90 (0.90–0.96) |
+| Python | 2 149 | 1 695 | 0.79 (0.79–0.80) |
+| Haskell | 541 | 487 | 0.90 (0.90–0.94) |
 
-(Ratio: median of the three per-run ratios; runs 51084335687 / 51084354463 / 51085916658.)
-C++ pays roughly a quarter of `direct-rd`'s time for having a
-lexer at all, Python a fifth (a quarter before the same-rules tuning made
-`direct-rd` itself faster), Rust almost a third; in Haskell the control buys
-4–10 % depending on the run — the smallest share of the four.
+(Ratio of the medians, and its range over the three runs; runs 51579469133 / 51579501025 / 51579512725.)
+C++ and Python pay a bit over a fifth of `direct-rd`'s time for having a
+lexer at all (C++ paid a quarter before `direct-rd` stopped copying each
+token, Python a quarter before the same-rules tuning), Rust almost a third;
+in Haskell the control buys 6–10 % depending on the run — the smallest share
+of the four.
 The remaining gap is context: after an operand the fused
 parser tests only operator characters, where a general lexer classifies the
 character first. That is intrinsic to having a lexer, and it is the ceiling
@@ -313,79 +362,88 @@ group. Same tree, opposite order. **Algorithm walk-through:
 
 ### Result 1 — vs the classics: ahead in C++, level in Python, mixed in Rust, behind in Haskell
 
-ns/leaf at n=10000, neutral runner (median of runs 51084335687 / 51084354463 / 51085916658):
+ns/leaf at n=10000, neutral runner (median of runs 51579469133 / 51579501025 / 51579512725):
 
 | language | `multipass-reverse-fold` | `multipass-reverse` | fastest classic tree builder | fastest overall |
 |---|--:|--:|--:|--:|
-| C++ | **50** | 78 | ast-arena 55 | direct-reverse 36 (direct-sy 41, direct-rd 42) |
-| Rust | 61 | 84 | **ast-arena 59** | direct-rd 42 (direct-reverse 47, direct-sy 48) |
-| Python | **2 791** | 3 820 | ast-pratt 2 794 | direct-reverse 2 115 (direct-rd 2 147) |
-| Haskell | 553 | 808 | **ast-rd 422** | ast-rd 422 (direct-rd 428, direct-reverse 476) |
+| C++ | **51** | 78 | ast-arena 53 | direct-reverse 36 (direct-rd 41, direct-sy 42) |
+| Rust | 61 | 83 | **ast-arena 59** | direct-rd 42 (direct-reverse 47, direct-sy 48) |
+| Python | **2 758** | 3 843 | ast-pratt 2 817 | direct-reverse 2 125 (direct-rd 2 156) |
+| Haskell | 469 | 849 | **ast-rd 438** | ast-rd 438 (direct-rd 442, direct-reverse 481) |
 
-(The lexer-free control `direct-scannerless` sits at 32 / 29 / 1 694 / 404.)
+(The lexer-free control `direct-scannerless` sits at 32 / 29 / 1 686 / 422.)
 
-**C++.** The fused form is the fastest tree builder: +6.0…+8.7 % over
-`ast-arena`, positive in all 12 size×run measurements (+3.6…+6.8 % on the
-EPYC 7763). Its no-tree twin `direct-reverse` is the fastest real strategy,
-+10.9…+12.5 % over `direct-sy` and +12.3…+15.9 % over `direct-rd`. Until
-2026-12 the tree form led by 3–5 % and the no-tree form tied `direct-sy`. The
-no-tree gain comes from dropping the fold's lookahead slot (+13…+15 % on the
-corpus in the CI A/B); the tree form got about 2 % from that and the rest
-from the shared evaluation pass ([TUNING.md](bench/TUNING.md)).
-`direct-sy` never had such a slot. Removing it from `direct-rd` and `ast-arena`
-was tried and lost on the structured shapes; a lighter form (no token copy per
-read) was worth 1–3 % to `direct-rd` and was kept, after these runs.
+**C++.** The fused form is the fastest tree builder: +3.1…+5.8 % over
+`ast-arena`, positive in all 12 size×run measurements (+5.3…+7.8 % on the
+EPYC 7763). In the previous batch the same two parsers were +6.0…+8.7 %
+apart; nothing in either changed, so the size of the lead is not pinned down
+better than "a few per cent". Its no-tree twin `direct-reverse` is the
+fastest real strategy, +10.8…+13.2 % over `direct-rd` and +12.3…+14.5 % over
+`direct-sy`. Until 2026-12 the no-tree form tied `direct-sy`; the gain came
+from dropping the fold's lookahead slot (+13…+15 % on the corpus in the CI
+A/B), which gave the tree form about 2 %
+([TUNING.md](bench/TUNING.md)). `direct-sy` never had such a slot. Removing
+it from `direct-rd` and `ast-arena` was tried and lost on the structured
+shapes; a lighter form (no token copy per read) was kept in `direct-rd`,
+which is now the closest rival: `direct-reverse` led it by +12.3…+15.9 % in
+the previous batch.
 
-**Rust.** The fused form *loses* the corpus. It is 2.5…4.6 % behind
-`ast-arena` over the four sizes (4.2…7.3 % on the EPYC 7763); in the previous
-batch the two were level. Both now evaluate the arena in one forward pass,
-which helps every arena strategy. `direct-reverse` is 10.3…12.9 % behind
-`direct-rd` and level with `direct-sy` (−1.1…+2.7 %). The gap to `direct-rd`
-was 3–7 % in the previous batch, and neither strategy's source changed since;
-the cause is not known (code layout in the binary is one candidate).
+**Rust.** The fused form *loses* the corpus. It is 2.9…5.1 % behind
+`ast-arena` over the four sizes (4.5…6.4 % on the EPYC 7763), as in the
+previous batch. `direct-reverse` is 10.3…13.1 % behind `direct-rd` and level
+with `direct-sy` (−0.7…+2.5 %). The gap to `direct-rd` was 3–7 % on
+2026-11-12, and neither strategy's source has changed since; this batch
+confirms the wider gap, and the cause is still not known (code layout in the
+binary is one candidate).
 
 **Python.** The fused form builds nested tuples, like the classics (the
 list-of-tuples arena cost it 5–9 %; [TUNING.md](bench/TUNING.md)): it is
-5–7 % ahead of the fastest classic (`ast-sy`) at n=10 and 100 and level
-with `ast-pratt` at n=1000 and 10000 (−0.9…+2.0 %). `direct-reverse` is the
+5–6 % ahead of the fastest classic (`ast-sy`) at n=10 and 100, level with
+`ast-pratt` at n=1000 (−0.3…+0.3 %) and +1.5…+3.6 % ahead of it at n=10000,
+which the pooled batches make a tie. `direct-reverse` is the
 fastest real strategy: ahead of `direct-rd` at every size (+11…+15 % at n=10
 and 100, +1…+3 % above) and of `direct-sy` by 6–8 %.
 
 **Haskell** is the exception: the pointer classics lead every arena form,
-from ~1.06–1.18× at the tight end (`ast-arena`) to ~2–3.4× at the wide end
-(`multipass-bfs`); the fold itself trails `ast-rd` by ~1.1–1.2× up to n=1000
-and ~1.3× at n=10000 (~1.2× and ~1.4× before the shared arena carrier was
-made strict — one change to the carrier all five arena strategies use, the
-fold's own code untouched; see the
-[Haskell README](haskell/README.md#the-arena-carrier)), and `direct-reverse`
-trails `direct-rd` by 4–11 % on the random corpus in every run; on
-structured shapes it ties powchain, towerchain and sumchain and loses
-nestchain by 14–15 % (full scoreboard: [one-pager](docs/one-pager.md)).
+from ~1.05–1.19× at the tight end (`ast-arena`) to ~2–3.7× at the wide end
+(`multipass-bfs`). Since 2026-12-24 the fold builds the same pointer tree as
+they do, and most of its gap went with the arena: it trails `ast-rd` by
+3–5 % up to n=1000 and 7–8 % at n=10000, against ~1.15× and ~1.3× before
+([TUNING.md](bench/TUNING.md), fourth pass). It still wins no cell. On the
+structured shapes it ties `ast-rd` on towerchain and loses the other three
+by 2–17 %. `direct-reverse` trails `direct-rd` by 3–13 % on the random corpus
+in every run; on structured shapes it loses nestchain by 10–16 % and, over
+the pooled batches, ties the other three (2–8 % behind in this batch; full
+scoreboard: [one-pager](docs/one-pager.md)).
 
 The buffered `multipass-reverse` — the pedagogical version — trails its
-fused form by ~1.2–1.6×. Design of the fused form:
+fused form by ~1.4–1.8×. Design of the fused form:
 [docs/multipass-reverse.md](docs/multipass-reverse.md#the-fused-variant).
 
 ### Result 2 — vs its family: the fused form is ahead on every tested input
 
 The claim is about `multipass-reverse-fold`: it is *best* in 23 of the 24
-family cells and *ahead, narrowly* in one, Rust sumchain (+4 % over
+family cells and *ahead, narrowly* in one, Rust sumchain (+1…+8 % over
 `direct-mp`). The buffered `multipass-reverse`, labelled by the same rules
-over the same pooled batches, is *best* in 15, *ahead, narrowly* in one (C++
-nestchain), *tie* in one (Haskell sumchain) and *loses* seven, all to
-`direct-mp`: sumchain in C++ (−25…−12 %), Rust (−24…−22 %) and Python
-(−23…−21 %), Rust nestchain (−25…−17 %), towerchain in Rust (−3…−1 %) and
-Python (−10…−7 %), and Python powchain (−4…−1 %). It still writes and
-re-reads its item list, which is probably what it pays for there.
+over the batches with unchanged code, is *best* in 15, *ahead, narrowly* in
+one (C++ nestchain), *tie* in three (C++ sumchain, −24…+19 % depending on
+`direct-mp`'s mode; Rust towerchain; Haskell sumchain) and *loses* five, all
+to `direct-mp`: sumchain in Rust (−28…−18 %) and Python (−23…−22 %), Rust
+nestchain (−24…−18 %), towerchain in Python (−8…−7 %), and Python powchain
+(−5…−2 %). It still writes and re-reads its item list, which is probably what
+it pays for there.
 
-**How far the claim reaches.** It is stated for the published CPU model. In
-all 21 runs of this batch, on seven CPU models and at all four corpus sizes,
-the fused form trails its fastest family member in exactly one cell of one
-run: C++ sumchain on an EPYC 9V45 (51082641531), 9 % behind `direct-mp`.
-`direct-mp` builds no tree and the fused form does. **Like for like the
-bottom-up side is ahead in every cell of every run**: the fused form leads
-the tree-building members by at least 11 % (C++ sumchain) and
-`direct-reverse` leads `direct-mp` by at least 18 % (also C++ sumchain).
+**How far the claim reaches.** It is stated for the published CPU model, but
+in all 12 runs of this batch, on five CPU models and at all four corpus
+sizes, the fused form is ahead of its fastest family member in every cell.
+The smallest margins are +0.6…+0.8 % (Python sumchain on the EPYC 9V45, and
+Rust sumchain in one published run), both over `direct-mp`, which builds no
+tree while the fused form does. The previous batch had one exception in 21
+runs: C++ sumchain on an EPYC 9V45 (51082641531), 9 % behind `direct-mp`.
+**Like for like the bottom-up side is ahead in every cell of every run** of
+both batches; in this one the fused form leads the tree-building members by
+at least 18 % (Rust sumchain) and `direct-reverse` leads `direct-mp` by at
+least 26 % (Python sumchain).
 
 **The Rust and Python rivals got faster.** The C++ and Haskell top-down
 parsers hand each sub-range its slice of the candidate list; until 2026-12
@@ -394,7 +452,7 @@ slices (CI A/B run 51063994370) the Rust family gained 16–81 % on the corpus
 and up to 2.8× on the chains, and `direct-mp` overtook the fused form on Rust
 sumchain in five of six jobs. The non-recursive arena evaluation merged
 after it, which every arena strategy shares and `direct-mp` has no use for,
-put the fused form back in front there, in all 21 runs (+2…+28 %).
+put the fused form back in front there, in every run since (+1…+28 %).
 
 The top-down variants answer "where is the loosest operator in this range?" by
 scanning. Two structured inputs make that quadratic:
@@ -412,11 +470,10 @@ single-precedence control chain (sumchain) keeps the whole family linear,
 isolating *mixed precedence* as the trigger; a fourth shape (**nestchain**,
 deep parentheses — the one construct where bottom-up recurses) attacks
 reverse's own worst case, and it stays flat there too on the run
-medians (~50–51 ns/leaf at all three sizes, C++ CI runs 51084335687 /
-51084354463 / 51085916658; in the first of them the m=512 cell is an outlier
-for this form (83 ns), the fused one and `ast-arena` alike; `ast-arena` sits at 27–29). The fused form is flat too and
-narrowly the fastest tree builder on that shape (27 vs `ast-arena` 29 at
-m=8192, medians across the same three runs). Its lead there was larger
+medians (48–52 ns/leaf at all three sizes, C++ CI runs 51579469133 /
+51579501025 / 51579512725; `ast-arena` sits at 28–29). The fused form is flat
+too and narrowly the fastest tree builder on that shape (27 vs `ast-arena` 29
+at m=8192, medians across the same three runs). Its lead there was larger
 (27 vs 38) before the arena was evaluated without recursion, a change every
 arena strategy shares.
 
@@ -437,15 +494,15 @@ drops to O(n log n). `multipass-arena`/`direct-mp` in C++ additionally use an
 AVX2 flat/split check; Python and Rust fold whole precedence levels on budget trip;
 Haskell materialises buckets lazily. Effect at m=8192 (ns/leaf, neutral
 runner; "after" cells are flat across sizes — no quadratic growth; "after"
-is the 2026-12-22 batch):
+is the 2026-12-24 batch):
 
 | | powchain before → after | towerchain after † |
 |---|--:|--:|
-| `multipass` | 3 791 → **128** | 99 |
-| `multipass-arena` | 4 864 → **62** | 59 |
-| `direct-mp` | 3 236 → **52** | 54 |
-| `multipass-bfs` | 84 → 62 (splits were already O(1)) | **62** |
-| `multipass-reverse` | 43 → 33 | 27 |
+| `multipass` | 3 791 → **127** | 101 |
+| `multipass-arena` | 4 864 → **62** | 57 |
+| `direct-mp` | 3 236 → **54** | 53 |
+| `multipass-bfs` | 84 → 63 (splits were already O(1)) | **62** |
+| `multipass-reverse` | 43 → 32 | 27 |
 | `multipass-reverse-fold` | — → **26** | **18** |
 
 † towerchain landed with the fix, so it has no pre-fix CI run (discovery-laptop
@@ -454,7 +511,7 @@ holes the same way; their adversarial chains are flat on the neutral runner too.
 
 So: the rest of the family is flat on these shapes now (O(n log n) in the
 worst case) — **because it was rescued**, with
-budgets, buckets and SIMD, and it still trails bottom-up by 1.6–3.9× (2.1–5.5×
+budgets, buckets and SIMD, and it still trails bottom-up by 1.7–3.9× (2.1–5.6×
 against the fused form, powchain and towerchain, C++). `multipass-reverse` is **the only member of the
 family whose worst case is its average case**: same two columns, same code,
 no machinery. The pre-fix numbers are preserved from CI and cannot be
@@ -495,20 +552,21 @@ buffered form on sumchain at every size. The
 fused form's lead over the whole family on sumchain has varied by batch: at
 least 1.35× at the median on 2026-09-07, ~1.1× over `direct-mp` on
 2026-09-25, +4…+13 % per run on 2026-09-26, +5…+39 % on 2026-11-10, +7…+25 %
-on 2026-11-12, and +14…+25 % per run in the published 2026-12-22 batch
-(against the faster member per run).
+on 2026-11-12, +14…+25 % per run on 2026-12-22 and +13…+25 % per run in the
+published 2026-12-24 batch (against the faster member per run).
 
 That spread has a specific cause: C++ `direct-mp` on sumchain is
-bimodal. It runs at either ~30 or ~46 ns/leaf, switching between sizes and
-runs with no pattern (the three published runs at m=8192: 45.9 / 30.3 /
-29.8; at m=512: 45.3 / 45.6 / 44.8), and the same two modes are in every
-9V74 batch. The fold sits at 25.5–26.0 throughout, so its lead reads
-~+15 % against the fast mode and ~+44 % against the slow one. Two classics
+bimodal. It runs at either ~30 or ~45 ns/leaf, switching between sizes and
+runs with no pattern (the three published runs at m=8192: 45.5 / 29.7 /
+29.4; at m=512: 45.4 / 29.7 / 45.0), and the same two modes are in every
+9V74 batch. The fold sits at 25.6–26.1 throughout, so its lead reads
+~+13 % against the fast mode and ~+44 % against the slow one. Two classics
 have two modes on this shape too. `ast-arena` runs at ~27 or ~33 ns/leaf,
-one mode per run (slow in two of the eight 9V74 runs, one of them
-published), which is why the C++ tree cell reads +6…+24 %. The usual margin,
-~+6 %, sits right at the *best* / *ahead, narrowly* boundary. `direct-shunting-yard` runs at
-~15 or ~24, so `direct-reverse` leads it by +19…+49 %.
+one mode per run: slow in two of the eight 9V74 runs of 2026-12-22, fast in
+all three published here, where the C++ tree cell reads +5…+10 %. That
+usual margin sits right at the *best* / *ahead, narrowly* boundary.
+`direct-shunting-yard` runs at ~15 or ~24; here it was at ~15 in all three,
+and `direct-reverse` leads it by 20 %.
 
 The 2026-09-25 batch (36163486136 / 36163570591 / 36163577544) hit the same
 shape again, differently: its middle run was slow on sumchain for nearly
