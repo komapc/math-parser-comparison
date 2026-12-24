@@ -17,7 +17,7 @@ jobs:
     timeout-minutes: 45
     strategy:
       fail-fast: false
-      matrix: { rep: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] }
+      matrix: { rep: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16] }
     steps:
       - uses: actions/checkout@v7
         with: { fetch-depth: 0 }
@@ -25,7 +25,7 @@ jobs:
         run: |
           python3 bench/gen_corpus.py
           (cd rust && rustup toolchain install)
-          for d in base r1; do
+          for d in base r1 r3; do
             git worktree add -q ../$d $BASE
             [ $d = base ] || git -C ../$d apply "$PWD/bench/ab/$d.patch"
             mkdir -p ../$d/bench/corpus; cp bench/corpus/* ../$d/bench/corpus/
@@ -34,40 +34,9 @@ jobs:
       - name: run
         run: |
           grep -m1 "model name" /proc/cpuinfo
-          for o in "base r1" "r1 base" "base r1" "r1 base" "base r1" "r1 base" "base r1" "r1 base"; do
+          for o in "base r1 r3" "r1 r3 base" "r3 base r1" "r3 r1 base" "base r3 r1" "r1 base r3"; do
             for d in $o; do
               echo "### $d corpus";      (cd ../$d/rust && ./target/release/bench)
               echo "### $d adversarial"; (cd ../$d/rust && ./target/release/adversarial)
-            done
-          done
-  haskell:
-    name: haskell (${{ matrix.rep }})
-    runs-on: ubuntu-24.04
-    timeout-minutes: 75
-    strategy:
-      fail-fast: false
-      matrix: { rep: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] }
-    steps:
-      - uses: actions/checkout@v7
-        with: { fetch-depth: 0 }
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq libgmp-dev >/dev/null
-      - uses: haskell-actions/setup@0f8e8c99d88aeb3fbfd523f1ef2c6f762d10d64d # v2.12.1
-        with: { ghc-version: '9.6.7', cabal-version: '3.10.3.0' }
-      - name: build
-        run: |
-          python3 bench/gen_corpus.py
-          for d in base h4; do
-            git worktree add -q ../$d $BASE
-            [ $d = base ] || git -C ../$d apply "$PWD/bench/ab/$d.patch"
-            mkdir -p ../$d/bench/corpus; cp bench/corpus/* ../$d/bench/corpus/
-            (cd ../$d/haskell && cabal build -v0 exe:bench exe:adversarial)
-          done
-      - name: run
-        run: |
-          grep -m1 "model name" /proc/cpuinfo
-          for o in "base h4" "h4 base" "base h4" "h4 base" "base h4" "h4 base"; do
-            for d in $o; do
-              echo "### $d corpus";      (cd ../$d/haskell && $(cabal list-bin -v0 bench))
-              echo "### $d adversarial"; (cd ../$d/haskell && $(cabal list-bin -v0 adversarial))
             done
           done

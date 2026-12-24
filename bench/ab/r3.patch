@@ -1,0 +1,12 @@
+diff --git a/rust/src/fold.rs b/rust/src/fold.rs
+index a1ec10e..a30ab3f 100644
+--- a/rust/src/fold.rs
++++ b/rust/src/fold.rs
+@@ -72,6 +72,7 @@ where B::V: Copy + Default {
+     #[inline]
+     fn fold_segment<B: Builder>(b: &mut B, seg: &mut Vec<Seg<B::V>>, seg_base: usize, c: B::V) -> B::V
+     where B::V: Copy {
++        if seg.len() == seg_base { return c; } // lone operand, the common case
+         let mut acc = c;
+         while seg.len() > seg_base {
+             acc = match seg.pop() {
