@@ -17,7 +17,7 @@ jobs:
     timeout-minutes: 45
     strategy:
       fail-fast: false
-      matrix: { rep: [1, 2, 3, 4, 5, 6, 7, 8] }
+      matrix: { rep: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] }
     steps:
       - uses: actions/checkout@v7
         with: { fetch-depth: 0 }
@@ -25,7 +25,7 @@ jobs:
         run: |
           python3 bench/gen_corpus.py
           (cd rust && rustup toolchain install)
-          for d in base r1 r2; do
+          for d in base r1; do
             git worktree add -q ../$d $BASE
             [ $d = base ] || git -C ../$d apply "$PWD/bench/ab/$d.patch"
             mkdir -p ../$d/bench/corpus; cp bench/corpus/* ../$d/bench/corpus/
@@ -34,7 +34,7 @@ jobs:
       - name: run
         run: |
           grep -m1 "model name" /proc/cpuinfo
-          for o in "base r1 r2" "r1 r2 base" "r2 base r1" "r2 r1 base" "base r2 r1" "r1 base r2"; do
+          for o in "base r1" "r1 base" "base r1" "r1 base" "base r1" "r1 base" "base r1" "r1 base"; do
             for d in $o; do
               echo "### $d corpus";      (cd ../$d/rust && ./target/release/bench)
               echo "### $d adversarial"; (cd ../$d/rust && ./target/release/adversarial)
@@ -46,7 +46,7 @@ jobs:
     timeout-minutes: 75
     strategy:
       fail-fast: false
-      matrix: { rep: [1, 2, 3, 4, 5, 6, 7, 8] }
+      matrix: { rep: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] }
     steps:
       - uses: actions/checkout@v7
         with: { fetch-depth: 0 }
@@ -56,7 +56,7 @@ jobs:
       - name: build
         run: |
           python3 bench/gen_corpus.py
-          for d in base h1 h2 h3; do
+          for d in base h4; do
             git worktree add -q ../$d $BASE
             [ $d = base ] || git -C ../$d apply "$PWD/bench/ab/$d.patch"
             mkdir -p ../$d/bench/corpus; cp bench/corpus/* ../$d/bench/corpus/
@@ -65,7 +65,7 @@ jobs:
       - name: run
         run: |
           grep -m1 "model name" /proc/cpuinfo
-          for o in "base h1 h2 h3" "h1 h3 base h2" "h3 h2 h1 base" "h2 base h3 h1"; do
+          for o in "base h4" "h4 base" "base h4" "h4 base" "base h4" "h4 base"; do
             for d in $o; do
               echo "### $d corpus";      (cd ../$d/haskell && $(cabal list-bin -v0 bench))
               echo "### $d adversarial"; (cd ../$d/haskell && $(cabal list-bin -v0 adversarial))
