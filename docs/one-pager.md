@@ -39,8 +39,9 @@ precedence level, no split search — is a competitive way to evaluate
   - Python: the tree form ties `ast-pratt` on the random corpus at both
     sizes and on nestchain and loses the other three shapes by 1–15 %. It
     builds the same nested-tuple tree as the classics (an arena of tuples
-    bought nothing in CPython; see [TUNING.md](../bench/TUNING.md)); in the
-    other three languages it is an arena. The no-tree form is narrowly ahead
+    bought nothing in CPython; see [TUNING.md](../bench/TUNING.md)); in C++
+    and Rust it is an arena, and Haskell moved to a pointer tree on
+    2026-12-24, after these tables. The no-tree form is narrowly ahead
     of `direct-rd` on the random corpus (+1…+3 %), towerchain and sumchain,
     clearly ahead on nestchain, and loses powchain by 4–5 %.
 - **In Haskell neither form wins a cell.** The tree form is 1.1–1.3× slower

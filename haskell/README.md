@@ -26,7 +26,7 @@ algorithm is written once and instantiated at three carriers:
 | carrier | what it is | strategies |
 |---|---|---|
 | `Expr` | the algebraic data type (pointer-AST analog) | `ast-*`, `multipass` |
-| `Arena` | a state-threaded flat node array, children by `Int` index | `ast-arena`, `multipass-arena`, `multipass-bfs`, `multipass-reverse`, `multipass-reverse-fold` |
+| `Arena` | a state-threaded flat node array, children by `Int` index | `ast-arena`, `multipass-arena`, `multipass-bfs`, `multipass-reverse` |
 | `Direct` | an `Env -> Double` closure — no tree | `direct-*` |
 
 Drivers: `rdParse` (recursive descent), `prattParse`, `syParse` (shunting-yard),
@@ -101,8 +101,12 @@ than in the other three languages.
 
 ### The arena carrier
 
-All five arena strategies share one `Arena` carrier, so a change there lands
-on each of them alike; the fold's own code is not touched by it. Until
+The four arena strategies (`ast-arena`, `multipass-arena`, `multipass-bfs`,
+`multipass-reverse`) share one `Arena` carrier, so a change there lands on
+each of them alike. `multipass-reverse-fold` used it too until 2026-12-24. It
+now builds `Expr`, like the pointer classics: a change of representation, not
+of the algorithm, worth +10…+21 % on the corpus
+([TUNING.md](../bench/TUNING.md), fourth pass). The table above predates it. Until
 2026-09-26 the carrier threaded its state as a lazy `(Int, [Node])` pair,
 which left a thunk per node for `evalArena` to force, and `evalArena`
 reversed the node list before indexing it. The carrier now uses strict

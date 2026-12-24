@@ -9,7 +9,7 @@ The axis that actually distinguishes them is *representation* × *parse order*:
   arena (flat list)      ArenaBuilder   ast-arena, multipass-arena/-bfs,
                                         multipass-reverse
 
-  (*) An arena in C++/Rust/Haskell. In Python a list of tuples indexed by
+  (*) An arena in C++/Rust, a pointer tree in Haskell. In Python a list of tuples indexed by
       int is no closer to the hardware than nested tuples, only slower
       (A/B 43224528039: +5…9 % on the corpus with tuples), so here the
       fold builds the same tree as ast-pratt — see bench/TUNING.md.

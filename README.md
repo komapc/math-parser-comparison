@@ -73,7 +73,8 @@ normalised to the fastest tree builder per language (**bold** = fastest):
 
 ¹ Pointer AST (nested tuples, like the classics) in Python since the
 fold-only pass: a list-of-tuples arena bought nothing in CPython
-([TUNING.md](bench/TUNING.md)).
+([TUNING.md](bench/TUNING.md)). Haskell followed on 2026-12-24 for the same
+reason; the numbers here are still for its arena form.
 
 **Tree form (`multipass-reverse-fold`):**
 - **C++:** the fastest of nine tree builders on the random corpus, 6–9 %
