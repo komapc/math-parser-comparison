@@ -189,15 +189,13 @@ def compare(runs_vals, me, pool, rule, prior=()):
     if rule == "median":
         rival = min(pool, key=med.get)
         adv = [(1 - r[me] / r[rival]) * 100 for r in runs_vals]
-        fac = [r[me] / r[rival] for r in runs_vals]
         padv = [(1 - r[me] / r[rival]) * 100 for r in prior]
     else:
         riv = [min(pool, key=r.get) for r in runs_vals]
         rival = max(set(riv), key=riv.count)
         adv = [(1 - r[me] / r[x]) * 100 for r, x in zip(runs_vals, riv)]
-        fac = [r[me] / r[x] for r, x in zip(runs_vals, riv)]
         padv = [(1 - r[me] / min(r[x] for x in pool)) * 100 for r in prior]
-    return rival, min(adv), max(adv), sorted(fac), min(adv + padv), max(adv + padv)
+    return rival, min(adv), max(adv), min(adv + padv), max(adv + padv)
 
 
 def cellstr(rival, lo, hi, plo=None, phi=None):
@@ -211,22 +209,23 @@ def cellstr(rival, lo, hi, plo=None, phi=None):
 
 # How many of the --prior batches (given newest first) each scoreboard
 # column may pool with: a column pools only with batches whose code on both
-# sides of the comparison is unchanged. Batches: fold-only pass (2026-11-12),
-# a7f2a16 (2026-11-12), 7b83ad4 (2026-11-10), d2474e2 (2026-11-10),
-# 921ec7f (2026-09-26).
-# - 2026-12 (7d7d25c): the C++ fold (tree + direct) and arena evaluation in
-#   C++ and Rust changed -> every C++ column, Rust tree and family: 0. The
-#   Rust and Python top-down parsers changed -> their family columns: 0.
+# sides of the comparison is unchanged. Batches: 7d7d25c (2026-12-22),
+# fold-only pass (2026-11-12), a7f2a16 (2026-11-12), 7b83ad4 (2026-11-10),
+# d2474e2 (2026-11-10), 921ec7f (2026-09-26).
+# - 2026-12-24 (1ae7778): C++ direct-rd changed -> C++ direct: 0. The Haskell
+#   fold builds Expr instead of the arena -> Haskell tree and family: 0.
+#   Everything else is unchanged since 7d7d25c, one batch more than before.
+# - 2026-12-22 (7d7d25c): the C++ fold (tree + direct) and arena evaluation in
+#   C++ and Rust changed -> C++ tree and family, Rust tree and family: 1. The
+#   Rust and Python top-down parsers changed -> their family columns: 1.
 # - 2026-11 fold pass: every Python column changed -> tree/direct pool with
-#   that batch only.
+#   that batch and the one after it: 2.
 # - 2026-11 same-rules tuning, 7b83ad4 -> a7f2a16: the Rust and Haskell
-#   classics changed -> Rust direct, Haskell tree/direct pool with two.
-# - 2026-12-24: the Haskell fold builds Expr instead of the arena -> Haskell
-#   tree and family: 0.
-POOL_DEPTH = {("tree", "cpp"): 0, ("direct", "cpp"): 0, ("family", "cpp"): 0,
-              ("tree", "rust"): 0, ("direct", "rust"): 2, ("family", "rust"): 0,
-              ("tree", "python"): 1, ("direct", "python"): 1, ("family", "python"): 0,
-              ("tree", "haskell"): 0, ("direct", "haskell"): 2, ("family", "haskell"): 0}
+#   classics changed -> Rust direct, Haskell direct pool with three.
+POOL_DEPTH = {("tree", "cpp"): 1, ("direct", "cpp"): 0, ("family", "cpp"): 1,
+              ("tree", "rust"): 1, ("direct", "rust"): 3, ("family", "rust"): 1,
+              ("tree", "python"): 2, ("direct", "python"): 2, ("family", "python"): 1,
+              ("tree", "haskell"): 0, ("direct", "haskell"): 3, ("family", "haskell"): 0}
 
 
 def scoreboard(D, rule="median", priors=()):
@@ -244,13 +243,8 @@ def scoreboard(D, rule="median", priors=()):
                         return [{s: r[s][i] for s in r} for r in DD[l]["bench"]]
                     return [{s: r[name][s][-1] for s in r[name]} for r in DD[l]["adv"]]
                 pv = [x for P in priors[:POOL_DEPTH[(title, l)]] for x in vals(P)]
-                rival, lo, hi, fac, plo, phi = compare(vals(D), me, pool, rule, pv)
-                if title == "tree" and l == "haskell" and phi <= -0.5:
-                    a, b = f"{fac[0]:.1f}", f"{fac[-1]:.1f}"
-                    c = f"loses ({a if a == b else a + '–' + b}× slower than `{SHORT[rival]}`)"
-                else:
-                    c = cellstr(rival, lo, hi, plo, phi)
-                cells.append(c)
+                rival, lo, hi, plo, phi = compare(vals(D), me, pool, rule, pv)
+                cells.append(cellstr(rival, lo, hi, plo, phi))
             print(f"| {name} | " + " | ".join(cells) + " |")
 
 

@@ -1,0 +1,74 @@
+== C++: adversarial chains (structured inputs) ==
+
+-- powchain: b^e * b^e / ... (mixed precedence) --
+strategy                         m=512      m=2048      m=8192   (ns/leaf; flat = linear, ~4x/col = quadratic)
+ast-recursive-descent             65.3        78.6        75.5
+ast-shunting-yard                 66.5        68.0        71.0
+ast-pratt                         64.6        67.4        70.1
+ast-arena                         25.6        27.4        30.4
+multipass                        111.7       119.3       154.1
+multipass-arena                   63.3        69.2        79.4
+direct-mp                         63.4        63.6        66.0
+multipass-bfs                     52.7        58.1        64.1
+multipass-reverse                 36.0        35.2        42.6
+multipass-reverse-fold            23.6        23.6        24.5
+direct-recursive-descent          21.7        20.9        21.2
+direct-shunting-yard              22.7        22.2        22.6
+direct-reverse                    20.0        20.3        19.8
+direct-scannerless                18.8        18.9        18.8
+bytecode-vm                       25.0        23.7        23.9
+
+-- towerchain: 1^1^...^1 * 1 * ... (flat-check attack) --
+strategy                         m=512      m=2048      m=8192   (ns/leaf; flat = linear, ~4x/col = quadratic)
+ast-recursive-descent             62.6        61.1        65.9
+ast-shunting-yard                 63.8        66.5        66.5
+ast-pratt                         61.5        60.0        61.7
+ast-arena                         26.7        26.3        27.9
+multipass                        111.2       108.1       117.4
+multipass-arena                   65.0        67.8        80.1
+direct-mp                         62.8        66.0        67.3
+multipass-bfs                     57.0        62.2        69.1
+multipass-reverse                 31.5        32.8        35.6
+multipass-reverse-fold            22.7        22.7        23.7
+direct-recursive-descent          21.1        20.8        21.4
+direct-shunting-yard              21.8        21.6        21.2
+direct-reverse                    21.1        20.9        20.3
+direct-scannerless                18.7        18.0        18.1
+bytecode-vm                       22.9        21.9        22.4
+
+-- sumchain: 1 + 2 - 3 + ... (single precedence — control) --
+strategy                         m=512      m=2048      m=8192   (ns/leaf; flat = linear, ~4x/col = quadratic)
+ast-recursive-descent             60.4        61.9        61.6
+ast-shunting-yard                 59.1        60.5        61.3
+ast-pratt                         56.7        58.6        57.7
+ast-arena                         23.6        23.2        21.9
+multipass                         63.5        65.2        66.3
+multipass-arena                   30.0        29.4        30.2
+direct-mp                         25.5        25.4        24.2
+multipass-bfs                     39.2        42.4        46.2
+multipass-reverse                 32.3        32.9        33.4
+multipass-reverse-fold            20.4        20.7        20.7
+direct-recursive-descent          19.6        18.9        17.5
+direct-shunting-yard              18.7        19.5        17.7
+direct-reverse                    17.0        16.1        16.6
+direct-scannerless                13.6        14.1        13.3
+bytecode-vm                       20.8        22.0        19.2
+
+-- nestchain: (((...(1 + 1)...) + 1) (deep nesting — bottom-up's turn) --
+strategy                         m=512      m=2048      m=8192   (ns/leaf; flat = linear, ~4x/col = quadratic)
+ast-recursive-descent             73.8        79.0        84.7
+ast-shunting-yard                 66.5        66.9        67.4
+ast-pratt                         68.7        65.2        68.4
+ast-arena                         30.6        30.0        33.4
+multipass                        112.3       129.0       154.4
+multipass-arena                   67.9        73.0        86.5
+direct-mp                         58.8        66.4        82.7
+multipass-bfs                     63.5        73.1        89.8
+multipass-reverse                 52.2        54.9        62.3
+multipass-reverse-fold            32.2        30.7        33.6
+direct-recursive-descent          29.9        33.7        37.5
+direct-shunting-yard              27.2        26.7        27.0
+direct-reverse                    26.2        25.2        25.9
+direct-scannerless                20.4        20.5        21.4
+bytecode-vm                       25.6        24.3        23.6
+

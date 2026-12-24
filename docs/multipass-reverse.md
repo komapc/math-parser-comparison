@@ -8,11 +8,12 @@ reduction pass per precedence level**, like a human simplifying on paper.
 The two results, in one line each ([data](../FINDINGS.md)):
 **vs the classics it depends on the language** — the fused form
 (`multipass-reverse-fold`, [below](#the-fused-variant)) is the fastest tree
-builder of nine in C++; in Python it leads by 5–7 % at n=10 and
+builder of nine in C++; in Python it leads by 5–6 % at n=10 and
 100 and ties `ast-pratt` at n=1000 and 10000; in Rust it trails `ast-arena`
-by 3–5 % on the random corpus, and in Haskell it loses; **vs its top-down family the fused
+by 3–5 % on the random corpus, and in Haskell it trails `ast-rd` by 3–8 %;
+**vs its top-down family the fused
 form is ahead on every tested input** (the buffered form is not: it loses
-seven of 24 cells), and the bottom-up forms are the only members whose worst
+five of 24 cells), and the bottom-up forms are the only members whose worst
 case is their average case.
 
 Implementations: [C++](../cpp/src/multipass_reverse.cpp) ·
@@ -167,7 +168,7 @@ xychart-beta
 
 That was ~75–115× over top-down in C++ at m=8192 (~17× Python at m=1024, ~8×
 Haskell at m=4096 — sizes differ, so ratios aren't cross-language comparable).
-Post-fix the shipped binaries reproduce a ~1.6–3.9× gap on powchain (2.1–5.0× against
+Post-fix the shipped binaries reproduce a ~1.7–3.9× gap on powchain (2.1–5.0× against
 the fused form), still in bottom-up's favour, with no machinery on its side.
 
 ## Where it lands on the random corpora
@@ -176,30 +177,29 @@ Neutral runner, ns/leaf at n=1000 ([full tables](../FINDINGS.md#cross-language-r
 
 | | C++ | Rust | Python | Haskell |
 |---|--:|--:|--:|--:|
-| fastest classic tree builder | `ast-arena` 55 | **`ast-arena` 59** | **`ast-pratt` 2 243** | **`ast-rd` 481** |
-| **`multipass-reverse-fold`** | **51** | 61 | 2 259 ¹ | 558 |
-| `multipass-reverse` | 77 | 84 | 3 402 | 745 |
-| best *top-down* multipass | `direct-mp` 84 | `direct-mp` 96 | `direct-mp` 3 722 | `multipass` 857 |
-| fastest *no-tree* classic | `direct-sy` 41 | **`direct-rd` 42** | `direct-rd` 2 102 | **`direct-rd` 483** |
-| **`direct-reverse`** | **36** | 47 | **2 046** | 506 |
-| *`direct-scannerless`* (lexer-free control) | *32* | *29* | *1 687* | *432* |
+| fastest classic tree builder | `ast-arena` 54 | **`ast-arena` 59** | **`ast-pratt` 2 246** | **`ast-rd` 604** |
+| **`multipass-reverse-fold`** | **51** | 61 | 2 252 ¹ | 629 ¹ |
+| `multipass-reverse` | 77 | 83 | 3 417 | 881 |
+| best *top-down* multipass | `direct-mp` 84 | `direct-mp` 96 | `direct-mp` 3 717 | `multipass` 983 |
+| fastest *no-tree* classic | `direct-rd` 41 | **`direct-rd` 42** | `direct-rd` 2 098 | **`direct-rd` 610** |
+| **`direct-reverse`** | **36** | 47 | **2 049** | 634 |
+| *`direct-scannerless`* (lexer-free control) | *32* | *29* | *1 692* | *548* |
 
-¹ Nested tuples in Python, like `ast-pratt`; an arena in C++ and Rust. The
-Haskell number is for the arena form it had until 2026-12-24; it now builds
-a pointer tree ([TUNING.md](../bench/TUNING.md)).
+¹ A pointer tree like the classics' (nested tuples in Python, `Expr` in
+Haskell); an arena in C++ and Rust ([TUNING.md](../bench/TUNING.md)).
 
-Median of three CI runs on one CPU model (51084335687 / 51084354463 / 51085916658,
-AMD EPYC 9V74, all four languages from one commit, 2026-12-22). The buffered
+Median of three CI runs on one CPU model (51579469133 / 51579501025 / 51579512725,
+AMD EPYC 9V74, all four languages from one commit, 2026-12-24). The buffered
 form beats the top-down family on the random corpus in every language. The
-fused form is the fastest tree builder in C++ (+6…+9 % over `ast-arena` at
-every size, positive in all 12 size×run measurements), 3–5 % behind
-`ast-arena` in Rust (4–7 % on the EPYC 7763), level with `ast-pratt` in
-Python (−0.9…−0.1 % at this size, 5–7 % ahead of the fastest classic at n=10
-and 100) and fourth in Haskell, where both pointer classics and `ast-arena`
-build faster. Its no-tree twin is the fastest real strategy in C++ (+11 %
-over `direct-sy` at this size, +12…+13 % over `direct-rd`), narrowly ahead of
+fused form is the fastest tree builder in C++ (+3…+6 % over `ast-arena`,
+positive in all 12 size×run measurements), 3–5 % behind
+`ast-arena` in Rust (4–6 % on the EPYC 7763), level with `ast-pratt` in
+Python (−0.3…+0.3 % at this size, 5–6 % ahead of the fastest classic at n=10
+and 100) and 3–4 % behind `ast-rd` in Haskell, level with `ast-pratt` there.
+Its no-tree twin is the fastest real strategy in C++ (+11…+12 %
+over `direct-rd` at this size, +13 % over `direct-sy`), narrowly ahead of
 `direct-rd` in Python (+2…+3 % at this size, +11…+15 % at n=10 and 100), and
-behind `direct-rd` in Rust (−13…−12 %) and Haskell (−5 %). In C++ and Rust
+behind `direct-rd` in Rust (−12…−11 %) and Haskell (−4 %). In C++ and Rust
 the fold shares `ast-arena`'s two structural advantages — contiguous arena
 output and no per-node heap allocation — and adds a third: no recursion.
 
@@ -240,16 +240,16 @@ two policies) · [Rust](../rust/src/fold.rs) ·
 
 Neutral 4-vCPU CI runner (structured shapes at m=8192; full tables in
 [FINDINGS.md](../FINDINGS.md)), median of three CI runs
-(51084335687 / 51084354463 / 51085916658, all on AMD EPYC 9V74;
+(51579469133 / 51579501025 / 51579512725, all on AMD EPYC 9V74;
 rustc 1.98.1):
 
 | C++, ns/leaf | `mp-reverse-fold` | `ast-arena` | `direct-reverse` | `direct-rd` | `direct-sy` | *`direct-scannerless`* (control) |
 |---|--:|--:|--:|--:|--:|--:|
-| random corpus, n=1000 | 51 | 55 | 36 | 42 | 41 | *32* |
-| powchain (mixed precedence) | 26 | 24 | 18 | 22 | 22 | *21* |
-| towerchain (`^` run then `*` run) | 18 | 22 | 15 | 18 | 18 | *16* |
-| sumchain (single precedence) | 26 | 28 | 12 | 15 | 15 | *12* |
-| nestchain (deep parens) | 27 | 29 | 18 | 46 | 18 | *19* |
+| random corpus, n=1000 | 51 | 54 | 36 | 41 | 42 | *32* |
+| powchain (mixed precedence) | 26 | 26 | 18 | 22 | 22 | *21* |
+| towerchain (`^` run then `*` run) | 18 | 23 | 15 | 17 | 18 | *16* |
+| sumchain (single precedence) | 26 | 28 | 12 | 14 | 15 | *12* |
+| nestchain (deep parens) | 27 | 29 | 18 | 43 | 21 | *20* |
 
 The verdicts below use per-run ratios, as time saved against the rival
 (1 − ours/rival). A margin that changed sign against an earlier same-CPU
@@ -257,46 +257,52 @@ batch whose code on both sides is unchanged makes the verdict a tie even
 if this batch alone looks one-sided — see
 [bench/results/](../bench/results/README.md).
 
-**C++.** Tree tier: the fastest tree builder on the random corpus (+6…+9 %
-over `ast-arena`, positive in all 12 size×run measurements), clearly ahead
-on towerchain (+19…+23 %) and sumchain (+6…+24 %, the high end being
-`ast-arena`'s slow mode), narrowly on nestchain (+4…+8 %), level on powchain
-(−5…0 %). No-tree tier: ahead of both lexer-based classics everywhere. On
-the corpus by 11–12 % over `direct-sy` and 12–16 % over `direct-rd`; on
-powchain, towerchain and sumchain by 13–20 % over `direct-rd` and at least
-15 % over `direct-sy`; on nestchain by 60–68 % over `direct-rd`, whose
-recursion pays for the deep nesting that `direct-reverse` never recurses
-through, but only 4 % over `direct-sy`.
+**C++.** Tree tier: the fastest tree builder on the random corpus (+3…+6 %
+over `ast-arena`, positive in all 12 size×run measurements; +6…+9 % in the
+previous batch with the same code), clearly ahead on towerchain (+21…+26 %)
+and sumchain (+5…+10 %), narrowly on nestchain (+7…+10 % here, less in the
+previous batch), level on powchain (0…+4 %). No-tree tier: ahead of both
+lexer-based classics everywhere. On the corpus by 11–13 % over `direct-rd`
+and 12–15 % over `direct-sy`; on powchain, towerchain and sumchain by
+15–20 % over `direct-rd` and 16–21 % over `direct-sy`; on nestchain by
+54–63 % over `direct-rd`, whose recursion pays for the deep nesting that
+`direct-reverse` never recurses through, and by 11–18 % over `direct-sy`
+(+4 % in the previous batch, so read that one as "ahead" and no more).
 
 **Rust.** The fold trails `ast-arena` on the random corpus (−3…−5 %), is
-level on powchain (0…+1 %), narrowly ahead on sumchain (+3 %) and clearly
-ahead on towerchain (+8…+10 %) and nestchain (+35…+37 %). `direct-reverse`
-loses the corpus to `direct-rd` (−10…−13 %) but is ahead of it on every
-structured shape (+2 % powchain, +12…+13 % towerchain, +14 % sumchain,
-+11 % nestchain); against `direct-sy` it is level on the corpus and wins every
-structured shape (+19…+26 %). On the EPYC 7763 the fold trails `ast-arena`
-by 4–7 % on the corpus and `direct-reverse` loses powchain (−6 %). Two C++
+level on powchain (+1…+2 % here, a tie over the pooled batches), narrowly
+ahead on sumchain (+2…+3 %) and clearly ahead on towerchain (+10…+11 %) and
+nestchain (+35…+39 %). `direct-reverse` loses the corpus to `direct-rd`
+(−10…−13 %) but is ahead of it on every structured shape (+2 % powchain,
++13…+20 % towerchain, +14 % sumchain, +11 % nestchain); against `direct-sy`
+it is level on the corpus and wins every structured shape (+19…+26 %). On the
+EPYC 7763 the fold trails `ast-arena` by 4–6 % on the corpus and
+`direct-reverse` ties powchain (−6…+3 %). Two C++
 techniques did not carry over: pre-sized stacks indexed by locals, and
 reading tokens without a lookahead slot, which gained on the corpus and lost
 8–18 % on the shapes ([TUNING.md](../bench/TUNING.md)).
 
 **Python.** Built from nested tuples, like the classics, the fold is level
-with `ast-pratt` at n=1000 and 10000 (−0.9…+2.0 %) and 5–7 % ahead of the
+with `ast-pratt` at n=1000 (−0.3…+0.3 %) and, over the pooled batches, at
+n=10000 (+1…+4 % here), and 5–6 % ahead of the
 fastest classic at n=10 and 100; on the structured shapes it ties `ast-pratt`
-on nestchain (0…+1 %) and trails it on the other three (−15…−1 %). An arena
+on nestchain (0…+1 %) and towerchain (−2…0 %) and trails it on powchain
+(−13…−9 %) and sumchain (−5…−3 %). An arena
 buys nothing in CPython: a list of tuples indexed by int is no closer to the
 hardware than nested tuples, only slower. `direct-reverse` is ahead of
 `direct-rd` at every size (+11…+15 % at n=10 and 100, +1…+3 % above) and of
 `direct-sy` by 6–8 %; on the shapes it loses powchain to `direct-rd`
-(−5…−4 %), is narrowly ahead on towerchain (+4…+6 %) and sumchain (+2 %) and
-clearly ahead on nestchain (+11…+12 % over `direct-sy`, +25 % over
+(−6…−5 %), is narrowly ahead on towerchain (+4…+6 %) and sumchain (+1…+2 %) and
+clearly ahead on nestchain (+11 % over `direct-sy`, +24…+25 % over
 `direct-rd`, whose call per grammar level per leaf is what deep nesting
 multiplies).
 
-**Haskell.** The fold, like every arena form there, trails the pointer
-classics, by ~1.1–1.2× up to n=1000 and ~1.3× at n=10000; `direct-reverse`
-trails `direct-rd` by 4–11 % at every size, in every run, ties it on
-powchain, towerchain and sumchain and trails it by 14–15 % on nestchain.
+**Haskell.** The fold builds `Expr`, like the pointer classics, since
+2026-12-24, and trails `ast-rd` by 3–5 % up to n=1000 and 7–8 % at n=10000
+(~1.15× and ~1.3× as an arena); it ties towerchain and trails the fastest
+classic by 2–17 % on the other shapes. `direct-reverse` trails `direct-rd` by
+3–13 % on the corpus, in every run, and by 10–16 % on nestchain; the other
+three shapes are ties over the pooled batches (2–8 % behind in this one).
 
 The *pedagogical* `multipass-reverse` (buffered item list, three explicit
 passes) stays in the suite because it is the version the walk-through above

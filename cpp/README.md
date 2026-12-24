@@ -23,32 +23,32 @@ A dependency-free C++26 project implementing classic (and not-so-classic) algori
 ## ⚡ Results at a glance
 
 > One-shot, ns per leaf at n=1000 — **shorter is faster**.
-> Neutral 4-vCPU GitHub runner, median of three [CI bench](../.github/workflows/bench.yml) runs on one CPU model, AMD EPYC 9V74 (51084335687 / 51084354463 / 51085916658, 2026-12-22); `×` is relative to the fastest strategy that uses the shared lexer. **Trust the tiers, not the digits.**
+> Neutral 4-vCPU GitHub runner, median of three [CI bench](../.github/workflows/bench.yml) runs on one CPU model, AMD EPYC 9V74 (51579469133 / 51579501025 / 51579512725, 2026-12-24); `×` is relative to the fastest strategy that uses the shared lexer. **Trust the tiers, not the digits.**
 
 ```
-direct-scannerless        █                            32 ns   ×0.87  ← lexer-free control (not ranked)
+direct-scannerless        █                            32 ns   ×0.88  ← lexer-free control (not ranked)
 direct-reverse            █                            36 ns   ×1.0   ← fastest real strategy (bottom-up, fused)
-direct-shunting-yard      █                            41 ns   ×1.1
-direct-recursive-descent  █                            42 ns   ×1.1
-bytecode-vm               ██                           53 ns   ×1.4
+direct-recursive-descent  █                            41 ns   ×1.1
+direct-shunting-yard      █                            42 ns   ×1.2
+bytecode-vm               ██                           50 ns   ×1.4
 ──────────────────────────────── tier break: builds a tree ────────────────
 multipass-reverse-fold    ██                           51 ns   ×1.4   ← fastest tree builder (bottom-up, fused)
-ast-arena                 ██                           55 ns   ×1.5   ← fastest classic tree builder
+ast-arena                 ██                           54 ns   ×1.5   ← fastest classic tree builder
 ──────────────────────────────── tier break: token array / N allocations ──
 multipass-reverse         ███                          77 ns   ×2.1   ← bottom-up, buffered
 direct-mp                 ███                          84 ns   ×2.3   ← D&C, no AST
 multipass-arena           ████                        101 ns   ×2.8
-multipass-bfs             ████                        107 ns   ×2.9
-ast-pratt                 ████                        108 ns   ×2.9
-ast-shunting-yard         ████                        108 ns   ×2.9
-ast-recursive-descent     ████                        108 ns   ×3.0
+ast-pratt                 ████                        108 ns   ×3.0
+multipass-bfs             ████                        108 ns   ×3.0
+ast-shunting-yard         ████                        108 ns   ×3.0
+ast-recursive-descent     ████                        109 ns   ×3.0
 ──────────────────────────────── tier break: super-linear ─────────────────
 multipass                 ███████                     164 ns   ×4.5   ← O(n log n) + N allocs
 ```
 
-- **Control (×0.87):** `direct-scannerless` is `direct-rd` with the lexer fused into the grammar — no token stream at all. It exists to measure the shared lexer's cost (about a quarter of `direct-rd`'s time), not to compete.
-- **Tier 1 (×1.0–1.4):** no tree, O(n), streaming tokens, ≤1 allocation. `direct-reverse` leads: +11…+12 % over `direct-sy` and +12…+16 % over `direct-rd`, in every run and at every size; `bytecode-vm` is ~1.4× behind it.
-- **Tier 2 (×1.4–1.5):** the two contiguous tree builders. `multipass-reverse-fold` (bottom-up, fused — see [docs/multipass-reverse.md](../docs/multipass-reverse.md)) is the **fastest tree builder**, 6–9 % ahead of `ast-arena` (+6.0…+8.7 %, positive in all 12 size×run measurements, 2026-12-22 runs); both stream their tokens into one node vector.
+- **Control (×0.88):** `direct-scannerless` is `direct-rd` with the lexer fused into the grammar — no token stream at all. It exists to measure the shared lexer's cost (a bit over a fifth of `direct-rd`'s time), not to compete.
+- **Tier 1 (×1.0–1.4):** no tree, O(n), streaming tokens, ≤1 allocation. `direct-reverse` leads: +11…+13 % over `direct-rd` and +12…+15 % over `direct-sy`, in every run and at every size; `bytecode-vm` is ~1.4× behind it.
+- **Tier 2 (×1.4–1.5):** the two contiguous tree builders. `multipass-reverse-fold` (bottom-up, fused — see [docs/multipass-reverse.md](../docs/multipass-reverse.md)) is the **fastest tree builder**, 3–6 % ahead of `ast-arena` (+3.1…+5.8 %, positive in all 12 size×run measurements; +6…+9 % in the 2026-12-22 batch with the same code); both stream their tokens into one node vector.
 - **Tier 3 (×2.1–3.0):** everything that either indexes a token array (`multipass-reverse`, `direct-mp`, `multipass-arena`, `multipass-bfs`) or pays one `make_unique` per node (`ast-rd`, `ast-sy`, `ast-pratt`). For the pointer classics the algorithm barely matters, the allocator dominates. The top-down D&C forms' two former Θ(n²) worst cases (mixed-precedence and `^`-tower chains) are capped at O(n log n) by bounded scans, per-precedence position buckets, iterator passing and an AVX2 window (runtime-dispatched).
 - **Tier 4 (×4.5):** O(n log n) *plus* N allocations *plus* the token array.
 
@@ -87,9 +87,9 @@ The pointer-AST strategies produce numerically identical results (checked by the
 
 ## 🏁 Verdict
 
-> - **Fastest?** `direct-reverse`, 11–16 % ahead of `direct-sy` and `direct-rd`. Fusing the lexer into the grammar (`direct-scannerless`) buys another ~13 %, at the price of having no lexer to share.
-> - **Need a tree?** `multipass-reverse-fold` or `ast-arena` — one allocation, never per-node `unique_ptr`; the fused reducer is 6–9 % ahead on the random corpus and has no worst case.
-> - **Structured input?** Bottom-up only. Every top-down D&C form needed rescue machinery to stay O(n log n) on mixed-precedence chains and still trails `multipass-reverse-fold` by 2.1–5.5× there ([FINDINGS](../FINDINGS.md#result-2--vs-its-family-the-fused-form-is-ahead-on-every-tested-input)).
+> - **Fastest?** `direct-reverse`, 11–15 % ahead of `direct-rd` and `direct-sy`. Fusing the lexer into the grammar (`direct-scannerless`) buys another ~12 %, at the price of having no lexer to share.
+> - **Need a tree?** `multipass-reverse-fold` or `ast-arena` — one allocation, never per-node `unique_ptr`; the fused reducer is 3–6 % ahead on the random corpus and has no worst case.
+> - **Structured input?** Bottom-up only. Every top-down D&C form needed rescue machinery to stay O(n log n) on mixed-precedence chains and still trails `multipass-reverse-fold` by 2.1–5.6× there ([FINDINGS](../FINDINGS.md#result-2--vs-its-family-the-fused-form-is-ahead-on-every-tested-input)).
 
 See the [one-pager](../docs/one-pager.md) for the cross-language verdict and
 scoreboard.

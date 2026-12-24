@@ -1,0 +1,19 @@
+== Rust: shared-corpus benchmark ==
+
+strategy                          n=10       n=100      n=1000     n=10000
+--------------------------------------------------------------------------
+ast-recursive-descent            120.8       128.9       131.8       138.1
+ast-shunting-yard                124.4       134.0       137.6       139.6
+ast-pratt                        120.1       128.2       131.5       134.6
+ast-arena                         69.0        70.3        70.9        71.0
+multipass                        169.8       182.0       191.7       202.6
+multipass-arena                  118.6       126.6       129.1       135.3
+direct-mp                        103.2       109.2       113.4       118.8
+multipass-bfs                    130.3       141.1       151.1       167.8
+multipass-reverse                 97.8        98.6        99.7       100.3
+multipass-reverse-fold            72.1        74.8        74.8        74.5
+direct-recursive-descent          48.7        49.2        49.4        49.4
+direct-shunting-yard              57.3        58.7        59.3        59.8
+direct-reverse                    56.7        57.2        57.2        57.6
+direct-scannerless                33.3        33.7        33.9        34.0
+bytecode-vm                       69.5        72.2        72.5        72.7

@@ -99,9 +99,8 @@ version alone.
 
 So the fold's C++ margins do not come from a technique withheld from its
 rivals. With the kept change `direct-reverse` still leads `direct-rd` in every
-job and cell, by 8–16 % on the corpus. The published tables predate this
-change; on the CPU model they use it is worth about 1 % to `direct-rd`, and
-the fastest rival there is `direct-sy`, so they were not regenerated for it.
+job and cell, by 8–16 % on the corpus. The tables published on 2026-12-22 predate this
+change; those from 2026-12-24 on include it.
 
 **Weak spot: C++ sumchain.** In the second run the kept version of the tree
 form measured −9 % there (−17…+1 % over six jobs). Untouched strategies moved
@@ -222,3 +221,31 @@ Six went against it:
 One shift changed no label but is large: Rust `direct-reverse` went from
 3–7 % to 10–13 % behind `direct-rd` on the corpus with neither source file
 changed. The cause is not known.
+
+### After the fourth pass
+
+The tables were regenerated from runs 51579469133, 51579501025 and
+51579512725 (2026-12-24, commit 1ae7778, EPYC 9V74): the three of 12
+dispatched runs that landed on that model. The code differs from the batch
+above in two places, C++ `direct-rd` and the Haskell tree fold. 4 of the 72
+labels changed.
+
+Three went for the fused form:
+
+- **Haskell, tree form:** towerchain (loses → tie), from the code change. The
+  other five cells are still *loses*, but by 2–17 % instead of 1.1–1.3×.
+- **Python, tree form:** towerchain (loses → tie, −2…0 %); unchanged code.
+- **C++, no-tree form:** nestchain (narrowly ahead → best, +4 % →
+  +11…+18 %). Neither the fold nor the rival, `direct-sy`, changed: `direct-sy`
+  ran at ~21 ns/leaf here and ~18 in the batch above. The label stands only
+  because the column is not pooled (`direct-rd` changed); pooled, it would
+  still be *ahead, narrowly*.
+
+One went against it:
+
+- **C++, tree form:** the corpus at n=10000 (best → narrowly ahead). Unchanged
+  code: over the four sizes the lead over `ast-arena` went from +6…+9 % to
+  +3…+6 %.
+
+The lighter token read in `direct-rd` made it the closest no-tree rival in
+C++: `direct-reverse` leads it by 11–13 % on the corpus (12–16 % before).

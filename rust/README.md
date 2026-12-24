@@ -43,31 +43,32 @@ make one per node.
 
 | tier | C++ | Rust |
 |---|--:|--:|
-| no tree (`direct-rd` / `direct-sy` / `direct-reverse`) | 42 / 41 / 36 | 42 / 48 / 47 |
-| contiguous tree (`ast-arena` / `multipass-reverse-fold`) | 55 / 51 | 59 / 61 |
-| pointer tree (`ast-rd` / `ast-pratt`) | 108 / 108 | 108 / 108 |
-| buffered bottom-up (`multipass-reverse`) | 77 | 84 |
-| bytecode-vm | 53 | 61 |
+| no tree (`direct-rd` / `direct-sy` / `direct-reverse`) | 41 / 42 / 36 | 42 / 48 / 47 |
+| contiguous tree (`ast-arena` / `multipass-reverse-fold`) | 54 / 51 | 59 / 61 |
+| pointer tree (`ast-rd` / `ast-pratt`) | 109 / 108 | 108 / 108 |
+| buffered bottom-up (`multipass-reverse`) | 77 | 83 |
+| bytecode-vm | 50 | 61 |
 | lexer-free control (`direct-scannerless`) | 32 | 29 |
 
-Same tiers (n=1000; runs 51084335687 / 51084354463 / 51085916658,
-2026-12-22, both languages from one commit, all three on one CPU model,
+Same tiers (n=1000; runs 51579469133 / 51579501025 / 51579512725,
+2026-12-24, both languages from one commit, all three on one CPU model,
 AMD EPYC 9V74; rustc 1.98.1). The difference worth naming is the fold. It
-leads both tiers in C++ and loses both here on the random corpus: 2.5…4.6 %
-behind `ast-arena` over the four sizes (against +6…+9 % in C++) and
+leads both tiers in C++ and loses both here on the random corpus: 2.9…5.1 %
+behind `ast-arena` over the four sizes (against +3…+6 % in C++) and
 10…13 % behind `direct-rd`, the fastest real strategy here. On the EPYC
-7763 the two gaps are 4–7 % and 15–19 %. In the 2026-11-12 batch they were
+7763 the two gaps are 4–6 % and 15–17 %. In the 2026-11-12 batch they were
 a tie and 3–7 %. The arena evaluation both tree builders share has changed
-since; neither `direct-*` source file has, so that shift is unexplained.
+since; neither `direct-*` source file has, so that shift, which this batch
+repeats, is unexplained.
 The C++ fold gained by dropping its lookahead slot; the same change here
 gained 4–11 % on the corpus but lost 8–18 % on all four shapes, so it was
-not kept. The top-down family now runs within 0.98–1.19× of C++ at
+not kept. The top-down family now runs within 0.98–1.18× of C++ at
 n=1000: it lacks the AVX2 candidate scan, but since 2026-12 it is handed its
 candidate slices as the C++ one is, instead of searching for them. On the
-structured shapes the fold beats `ast-arena` on nestchain by 35–37 % and
-towerchain by 8–10 %, is narrowly ahead on sumchain (+3 %) and level on
-powchain (0…+1 %); `direct-reverse` is ahead of `direct-rd` on every
-structured shape (+2 % to +14 %). A fold-only tuning pass tried pre-sized stacks
+structured shapes the fold beats `ast-arena` on nestchain by 35–39 % and
+towerchain by 10–11 %, is narrowly ahead on sumchain (+2…+3 %) and level on
+powchain (+1…+2 % here, a tie over the pooled batches); `direct-reverse` is ahead of `direct-rd` on every
+structured shape (+2 % to +20 %). A fold-only tuning pass tried pre-sized stacks
 indexed by locals, as in C++ (safe, bounds-checked): the corpus gain was
 matched by untouched strategies in the same binary and `direct-reverse`
 lost 1.5–2 % on powchain, so it was not kept
@@ -82,9 +83,9 @@ Two questions the C++ numbers left open:
    answer is mixed. The overall tiers are not a GCC story: the `direct-*`
    tier matches within a few percent of C++ in instructions, cycles and
    branch misses on the same laptop (`perf stat`, n=1000 corpus). But the
-   fold's edge over `ast-arena` (3–5 % when the port was written, 6–9 %
-   now) does not reproduce: on the CI runner the LLVM build trails
-   `ast-arena` by 3–5 % on one CPU model and 4–7 % on another. So the edge
+   fold's edge over `ast-arena` (3–5 % when the port was written, 3–9 %
+   over the two 2026-12 batches) does not reproduce: on the CI runner the LLVM build trails
+   `ast-arena` by 3–5 % on one CPU model and 4–6 % on another. So the edge
    is compiler- and hardware-sensitive even though the tier ordering around
    it is real.
    The CI tables in the top-level README carry the neutral-runner numbers.
