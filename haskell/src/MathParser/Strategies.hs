@@ -7,9 +7,10 @@
 -- Representation is abstracted tagless-final via the 'Sym' class, so each parse
 -- algorithm is written once and instantiated at three carriers:
 --
---   * 'Expr'   — the algebraic data type (pointer-AST analog)   -> ast-*, multipass
+--   * 'Expr'   — the algebraic data type (pointer-AST analog)   -> ast-*, multipass,
+--                                                                   multipass-reverse-fold
 --   * 'Arena'  — a state-threaded flat node array               -> ast-arena, multipass-arena/-bfs,
---                                                                   multipass-reverse/-reverse-fold
+--                                                                   multipass-reverse
 --   * 'Direct' — an @Env -> Double@ closure (no tree)           -> direct-*
 --
 -- bytecode-vm is a separate compile-to-instructions-then-run pass, and
@@ -789,7 +790,7 @@ allEvaluators =
   , mkDirect "direct-mp"                (mpRun False)
   , mkArena  "multipass-bfs"            (mpRun True)
   , mkArena  "multipass-reverse"        reverseMpParse
-  , mkArena  "multipass-reverse-fold"   reverseFoldParse
+  , mkAst    "multipass-reverse-fold"   reverseFoldParse
   , mkDirect "direct-recursive-descent" rdParse
   , mkDirect "direct-shunting-yard"     syParse
   , mkDirect "direct-reverse"           reverseFoldParse

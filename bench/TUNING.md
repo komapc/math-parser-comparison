@@ -66,7 +66,8 @@ The Python tree form's gap to `ast-pratt` was mostly the arena
 representation, not the scan: a list of tuples indexed by int buys nothing
 in CPython (`ast-arena` trails `ast-rd` by the same margin). With tuples the
 fold is now on the classics' representation in Python, and only there; it
-stays an arena in C++, Rust and Haskell. Haskell's gap, where every arena
+stayed an arena in C++, Rust and Haskell (Haskell followed in the fourth
+pass below). Haskell's gap, where every arena
 form trails the pointer classics, is untouched.
 
 ### Third pass: fold variants (2026-12-22)
@@ -107,6 +108,30 @@ form measured −9 % there (−17…+1 % over six jobs). Untouched strategies mo
 from −34 to +70 % in the same cell, so the rules do not count it as a worse
 cell, but a small real loss cannot be excluded. With `ast-arena` faster, the
 tree form's margin over it on that shape drops from +16…+37 % to +3…+9 %.
+
+### Fourth pass: Rust and Haskell (2026-12-24)
+
+Aimed at the two languages where the fused form still trails the classics.
+Results are relative to the median of six untouched strategies in the same
+job, as medians over jobs on mixed CPUs.
+
+| Lang | Technique | Applied to | Result | Kept? | Runs |
+|---|---|---|---|---|---|
+| Haskell | tree built as `Expr` (as `ast-rd`/`ast-pratt`) instead of the arena: a representation change, made with the author's approval | fold (tree form) | corpus +10…+13 % at n ≤ 1000, +21 % at n=10000; shapes +14…+19 %; positive in every job and cell | yes | 51575567708 |
+| Haskell | the pending operator is a constructor, so each `sBin` gets a known `Op`, as in RD | fold (tree + direct) | corpus within the controls; towerchain −5 %, sumchain −8…−10 % | no | 51573649267 |
+| Haskell | a known `Op` per branch, on top of the row above | Pratt, SY (tree + direct) | Pratt within the controls; `direct-sy` 0…+4 %, but `ast-sy`, which shares the code, slips 1…2 % on the larger corpus sizes and powchain, so the tie-break does not apply | no | 51573649267 |
+| Rust | test for a lone operand first, segment loop moved out of line | fold (tree + direct) | corpus +2…+5 % in three runs, sumchain +4…+7 %, but tree nestchain −6…−7 % in all seven EPYC 7763 jobs and direct powchain −8 % in both Xeon 8370C jobs | no | 51573649267, 51575567708, 51577110118 |
+| Rust | the same test, loop left inline | fold (tree + direct) | no effect | no | 51577110118 |
+| Rust | the out-of-line loop plus no lookahead slot | fold (tree + direct) | corpus +7…+12 %, all four shapes −12…−17 % | no | 51573649267 |
+
+The rejected Rust change gains on the EPYC 9V74, the model the tables are
+published from. It was dropped because the losses on the other two models
+repeat in every job there, and our own changes get no benefit of the doubt.
+
+With `Expr` the Haskell tree form still trails the fastest classic tree
+builder, by 4–7 % on the corpus (medians) instead of 13–23 %, and by 4–9 % on
+the shapes instead of 18–23 %. The gain comes from no longer paying for the
+arena, not from the scan. The fold now stays an arena only in C++ and Rust.
 
 ## What the 2026-11 passes changed
 

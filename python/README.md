@@ -94,8 +94,8 @@ across all 15 strategies — see `bench.py`'s `correctness()`.
   allocation ~2×. In Python every node is a boxed object regardless, so
   `ast-arena` is no faster — in fact slightly *slower* than the pointer-AST builders
   (2 653 vs 2 243–2 389 @ n=1000) — the win was about memory *layout*, which Python
-  doesn't expose. That is why the fused fold builds tuples here, unlike in
-  the other three languages.
+  doesn't expose. That is why the fused fold builds tuples here, not an
+  arena as in C++ and Rust.
 - **"No allocation" still leads, but by less than it looks.** The `direct-*`
   forms (which never build a tree) are the fastest tier, up to 9 % ahead of
   the best tree builder at n=1000, and `bytecode-vm` sits level with it —

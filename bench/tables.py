@@ -221,11 +221,12 @@ def cellstr(rival, lo, hi, plo=None, phi=None):
 #   that batch only.
 # - 2026-11 same-rules tuning, 7b83ad4 -> a7f2a16: the Rust and Haskell
 #   classics changed -> Rust direct, Haskell tree/direct pool with two.
-# - The Haskell family is unchanged throughout.
+# - 2026-12-24: the Haskell fold builds Expr instead of the arena -> Haskell
+#   tree and family: 0.
 POOL_DEPTH = {("tree", "cpp"): 0, ("direct", "cpp"): 0, ("family", "cpp"): 0,
               ("tree", "rust"): 0, ("direct", "rust"): 2, ("family", "rust"): 0,
               ("tree", "python"): 1, ("direct", "python"): 1, ("family", "python"): 0,
-              ("tree", "haskell"): 2, ("direct", "haskell"): 2, ("family", "haskell"): 5}
+              ("tree", "haskell"): 0, ("direct", "haskell"): 2, ("family", "haskell"): 0}
 
 
 def scoreboard(D, rule="median", priors=()):

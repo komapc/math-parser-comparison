@@ -184,8 +184,9 @@ Neutral runner, ns/leaf at n=1000 ([full tables](../FINDINGS.md#cross-language-r
 | **`direct-reverse`** | **36** | 47 | **2 046** | 506 |
 | *`direct-scannerless`* (lexer-free control) | *32* | *29* | *1 687* | *432* |
 
-¹ Nested tuples in Python, like `ast-pratt`; an arena in the other three
-languages ([TUNING.md](../bench/TUNING.md)).
+¹ Nested tuples in Python, like `ast-pratt`; an arena in C++ and Rust. The
+Haskell number is for the arena form it had until 2026-12-24; it now builds
+a pointer tree ([TUNING.md](../bench/TUNING.md)).
 
 Median of three CI runs on one CPU model (51084335687 / 51084354463 / 51085916658,
 AMD EPYC 9V74, all four languages from one commit, 2026-12-22). The buffered
